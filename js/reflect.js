@@ -1,0 +1,52 @@
+// Reflection בסיסי, java.util.logging ותוספות קטנות
+class JField extends JObject{
+ constructor(cls,name,type,st){super();this.cls=cls;this.n=name;this.t=type;this.st=st}
+ getName(){return this.n}getType(){return JClass.of(this.t)}setAccessible(){}isAccessible(){return true}getModifiers(){return this.st?8:1}getDeclaringClass(){return JClass.of(this.cls)}getGenericType(){return this.getType()}isAnnotationPresent(){return false}getAnnotation(){return null}
+ get(o){if(this.st){vm.clinit(this.cls);const s=vm.S[this.cls]||{};return s[this.n]??null}o=o&&(o.$app||o);if(!o)return null;if(o.f&&this.n in o.f)return o.f[this.n];const b=o.$b||o;return b[this.n]??null}
+ set(o,v){if(this.st){vm.clinit(this.cls);(vm.S[this.cls]||(vm.S[this.cls]={}))[this.n]=v;return}o=o&&(o.$app||o);if(o.f)o.f[this.n]=v;else o[this.n]=v}
+}
+for(const t of['Int','Long','Boolean','Float','Double','Short','Byte','Char']){JField.prototype['get'+t]=function(o){return this.get(o)};JField.prototype['set'+t]=function(o,v){this.set(o,v)}}
+def('java.lang.reflect.Field',JField);
+class JMethod extends JObject{
+ constructor(m,lib){super();this.m=m;this.lib=lib}
+ getName(){return this.m?this.m.name:this.lib.n}setAccessible(){}getModifiers(){return this.m&&this.m.static?9:1}getParameterTypes(){return(this.m?this.m.params:[]).map(p=>JClass.of(p))}getReturnType(){return JClass.of(this.m?this.m.ret:'V')}getParameterCount(){return this.m?this.m.params.length:0}isAnnotationPresent(){return false}getAnnotation(){return null}getDeclaringClass(){return JClass.of(this.m?this.m.cls.name:'Ljava/lang/Object;')}
+ invoke(o,...a){const args=a.length==1&&Array.isArray(a[0])?a[0]:a;
+  if(this.m){const r=vm.callM(this.m,this.m.static?args:[o&&(o.$app||o),...args]);return r===undefined?null:r}
+  const t=o&&(o.$b||o);const f=this.lib.st?LIB[this.lib.c][this.lib.n]:t&&t[this.lib.n];if(typeof f!='function')vm.thr('Ljava/lang/NoSuchMethodException;',this.lib.n);return f.apply(this.lib.st?LIB[this.lib.c]:t,args)??null}
+}
+def('java.lang.reflect.Method',JMethod);
+class JCtor extends JObject{constructor(c,m){super();this.c=c;this.m=m}newInstance(...a){const args=a.length==1&&Array.isArray(a[0])?a[0]:a;const o=vm.mk2(this.c);if(this.m)vm.callM(this.m,[o,...args]);else vm.callInit(o,args);return o}setAccessible(){}getParameterTypes(){return(this.m?this.m.params:[]).map(p=>JClass.of(p))}getParameterCount(){return this.m?this.m.params.length:0}}
+def('java.lang.reflect.Constructor',JCtor);
+def(['java.lang.reflect.Modifier'],{isStatic:m=>!!(m&8),isPublic:m=>!!(m&1),isPrivate:m=>!!(m&2),isFinal:m=>!!(m&16),isAbstract:m=>!!(m&1024),isInterface:m=>!!(m&512),isProtected:m=>!!(m&4),isTransient:m=>!!(m&128),isVolatile:m=>!!(m&64),STATIC:8,PUBLIC:1,PRIVATE:2,FINAL:16});
+def(['java.lang.reflect.Array'],{newInstance:(c,n)=>{const a=new Array(n).fill(DEF(c.d));a.$t=c.d;return a},getLength:a=>a.length,get:(a,i)=>a[i],set:(a,i,v)=>{a[i]=v}});
+def(['java.lang.reflect.Proxy'],{newProxyInstance:(l,ifs,h)=>{const p=new Proxy({},{get:(t,n)=>n=='$cn'?(ifs[0]&&ifs[0].d):n=='$ifs'?Array.from(ifs).map(c=>c.d):typeof n=='string'&&!n.startsWith('$')?(...a)=>vm.call(h,'invoke',[p,new JMethod(null,{n}),a]):undefined});return p},isProxyClass:()=>false});
+Object.assign(JClass.prototype,{
+ fieldList(declOnly){const out=[];let c=vm.cls(this.d);while(c){for(const f of c.ifl)out.push(new JField(c.name,f.name,f.type,false));for(const f of c.sf)out.push(new JField(c.name,f.name,f.type,true));if(declOnly)break;c=vm.cls(c.sup)}return out},
+ getDeclaredField(n){const f=this.fieldList(true).find(x=>x.n==n)||this.fieldList(false).find(x=>x.n==n);if(f)return f;const L=LIB[this.d];if(L&&(n in L||L.prototype&&n in L.prototype))return new JField(this.d,n,'Ljava/lang/Object;',n in L);vm.thr('Ljava/lang/NoSuchFieldException;',n)},
+ getField(n){return this.getDeclaredField(n)},getDeclaredFields(){const a=this.fieldList(true);a.$t='Ljava/lang/reflect/Field;';return a},getFields(){const a=this.fieldList(false);a.$t='Ljava/lang/reflect/Field;';return a},
+ methodList(declOnly){const out=[];let c=vm.cls(this.d);while(c){for(const k in c.m){const m=c.m[k];if(m.name[0]!='<')out.push(new JMethod(m))}if(declOnly)break;c=vm.cls(c.sup)}return out},
+ getDeclaredMethod(n,...ts){ts=ts.length==1&&Array.isArray(ts[0])?ts[0]:ts;const sig='('+ts.map(t=>t.d).join('')+')';let c=vm.cls(this.d);while(c){for(const k in c.m)if(c.m[k].name==n&&k.startsWith(n+sig))return new JMethod(c.m[k]);c=vm.cls(c.sup)}
+  const L=LIB[this.d];if(L){const st=typeof L[n]=='function';if(st||L.prototype&&typeof L.prototype[n]=='function')return new JMethod(null,{n,st,c:this.d})}vm.thr('Ljava/lang/NoSuchMethodException;',this.getName()+'.'+n)},
+ getMethod(n,...ts){return this.getDeclaredMethod(n,...ts)},getDeclaredMethods(){const a=this.methodList(true);a.$t='Ljava/lang/reflect/Method;';return a},getMethods(){const a=this.methodList(false);a.$t='Ljava/lang/reflect/Method;';return a},
+ getDeclaredConstructor(...ts){ts=ts.length==1&&Array.isArray(ts[0])?ts[0]:ts;const c=vm.cls(this.d);if(c){const sig='<init>('+ts.map(t=>t.d).join('')+')V';return new JCtor(this.d,c.m[sig]||null)}return new JCtor(this.d,null)},
+ getConstructor(...ts){return this.getDeclaredConstructor(...ts)},getConstructors(){return[this.getDeclaredConstructor()]},getDeclaredConstructors(){return this.getConstructors()},
+ getSuperclass(){const c=vm.cls(this.d);return c&&c.sup?JClass.of(c.sup):null},getInterfaces(){const c=vm.cls(this.d);return c?c.ifs.map(i=>JClass.of(i)):[]},isInterface(){const c=vm.cls(this.d);return!!(c&&c.acc&512)},isEnum(){const c=vm.cls(this.d);return!!(c&&c.acc&0x4000)},isPrimitive(){return this.d.length==1},isAnnotationPresent(){return false},getAnnotation(){return null},getAnnotations(){return[]},cast(o){return o},isAnonymousClass(){return/\$\d+;$/.test(this.d)},
+ getEnclosingClass(){const i=this.d.lastIndexOf('$');return i>0?JClass.of(this.d.slice(0,i)+';'):null},getDeclaringClass(){return this.getEnclosingClass()},getTypeName(){return this.getName()},getGenericSuperclass(){return this.getSuperclass()},getGenericInterfaces(){return this.getInterfaces()},
+ getResourceAsStream(n){const b=host.P.bytes(String(n).replace(/^\//,''));if(!b)return null;const s=new InS();s.$init({$bytes:b});return s},getResource(){return null},getClasses(){return[]},getDeclaredClasses(){return[]},isMemberClass(){return this.d.includes('$')},isLocalClass(){return false},isSynthetic(){return false}
+});
+JClass.forName=(n)=>{const d=desc(txt(n));if(vm.C[d]||LIB[d])return JClass.of(d);vm.thr('Ljava/lang/ClassNotFoundException;',txt(n))};
+const fieldUpd=(c,a,b)=>{const n=typeof b=='string'?b:a;const get=o=>{o=o.$app||o;return o.f?o.f[n]??null:o[n]??null},set=(o,v)=>{o=o.$app||o;if(o.f)o.f[n]=v;else o[n]=v};
+ return{get,set,lazySet:set,getAndSet:(o,v)=>{const x=get(o);set(o,v);return x},compareAndSet:(o,e,v)=>{const x=get(o);if(x===e||(x==null&&e==null)){set(o,v);return true}return false},weakCompareAndSet(o,e,v){return this.compareAndSet(o,e,v)},
+  incrementAndGet:o=>{const v=(get(o)||0)+1;set(o,v);return v},decrementAndGet:o=>{const v=(get(o)||0)-1;set(o,v);return v},getAndIncrement:o=>{const v=get(o)||0;set(o,v+1);return v},getAndDecrement:o=>{const v=get(o)||0;set(o,v-1);return v},addAndGet:(o,d)=>{const v=(get(o)||0)+d;set(o,v);return v},getAndAdd:(o,d)=>{const v=get(o)||0;set(o,v+d);return v}}};
+def(['java.util.concurrent.atomic.AtomicReferenceFieldUpdater','java.util.concurrent.atomic.AtomicIntegerFieldUpdater','java.util.concurrent.atomic.AtomicLongFieldUpdater'],{newUpdater:fieldUpd});
+def(['java.util.concurrent.atomic.AtomicIntegerArray','java.util.concurrent.atomic.AtomicLongArray','java.util.concurrent.atomic.AtomicReferenceArray'],class extends JObject{$init(n){this.a=typeof n=='number'?new Array(n).fill(0):Array.from(n)}get(i){return this.a[i]}set(i,v){this.a[i]=v}length(){return this.a.length}incrementAndGet(i){return++this.a[i]}getAndIncrement(i){return this.a[i]++}compareAndSet(i,e,v){if(this.a[i]===e){this.a[i]=v;return true}return false}addAndGet(i,d){return this.a[i]+=d}getAndSet(i,v){const o=this.a[i];this.a[i]=v;return o}});
+class JLogger extends JObject{static getLogger(n){const l=new JLogger();l.n=n;return l}static getGlobal(){return JLogger.getLogger('global')}static getAnonymousLogger(){return JLogger.getLogger('')}
+ log(lv,m){log('I',this.n||'Logger',txt(m))}info(m){log('I',this.n,txt(m))}warning(m){log('W',this.n,txt(m))}severe(m){log('E',this.n,txt(m))}fine(){}finer(){}finest(){}config(){}isLoggable(){return false}setLevel(){}getLevel(){return null}addHandler(){}removeHandler(){}getHandlers(){return[]}setUseParentHandlers(){}getParent(){return null}getName(){return this.n}entering(){}exiting(){}logp(){}}
+def('java.util.logging.Logger',JLogger);def('java.util.logging.LogManager',{getLogManager:()=>({getLogger:n=>JLogger.getLogger(n),reset(){},readConfiguration(){}})});
+def(['java.util.logging.Handler','java.util.logging.Formatter','java.util.logging.ConsoleHandler','java.util.logging.StreamHandler','java.util.logging.SimpleFormatter'],class extends JObject{setFormatter(){}setLevel(){}publish(){}flush(){}close(){}format(){return''}});
+def('java.util.logging.Level',{SEVERE:{},WARNING:{},INFO:{},CONFIG:{},FINE:{},FINER:{},FINEST:{},ALL:{},OFF:{}});
+Drawable.DEFAULT=()=>{const d=new ColorDrawable();d.$init(0);return d};
+def('android.provider.MediaStore$Files',{getContentUri:v=>UriL.parse('content://media/'+v+'/file')});
+def('android.provider.MediaStore',{ACTION_IMAGE_CAPTURE:'android.media.action.IMAGE_CAPTURE',ACTION_VIDEO_CAPTURE:'android.media.action.VIDEO_CAPTURE',EXTRA_OUTPUT:'output',VOLUME_EXTERNAL:'external',VOLUME_EXTERNAL_PRIMARY:'external_primary',AUTHORITY:'media',getVersion:()=>'1',setRequireOriginal:u=>u});
+def(['android.provider.MediaStore$Images$Media','android.provider.MediaStore$Audio$Media','android.provider.MediaStore$Video$Media','android.provider.MediaStore$Downloads'],{EXTERNAL_CONTENT_URI:UriL.parse('content://media/external/images/media'),INTERNAL_CONTENT_URI:UriL.parse('content://media/internal/images/media'),getContentUri:v=>UriL.parse('content://media/'+v+'/images/media'),DISPLAY_NAME:'_display_name',DATA:'_data',SIZE:'_size',TITLE:'title',DATE_ADDED:'date_added',DATE_MODIFIED:'date_modified',MIME_TYPE:'mime_type',_ID:'_id',ARTIST:'artist',ALBUM:'album',DURATION:'duration',IS_MUSIC:'is_music',RELATIVE_PATH:'relative_path',insertImage:()=>null,getBitmap:()=>null});
+def('android.webkit.WebSettings$PluginState',{ON:{},OFF:{},ON_DEMAND:{}});

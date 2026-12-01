@@ -4,49 +4,89 @@
 <script>/* הכתובת הישנה מעבירה לכתובת החדשה */if(location.hostname==='xnet2.github.io')location.replace('https://xnet2.co.il'+location.pathname+location.search+location.hash);</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>APK Web Viewer</title>
-<style>
-:root{--bg:#f6f7f9;--fg:#1b1d21;--card:#fff;--bd:#d9dce1;--ac:#2f6fed}
-@media(prefers-color-scheme:dark){:root{--bg:#15171a;--fg:#e8eaed;--card:#1f2226;--bd:#33373d;--ac:#6f9bff}}
-*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
-header{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--bd);background:var(--card)}
-header h1{font-size:16px;margin:0;flex:1}
-label.btn{background:var(--ac);color:#fff;padding:8px 14px;border-radius:8px;cursor:pointer}
-main{display:grid;grid-template-columns:minmax(280px,1fr) 380px;gap:16px;padding:16px;max-width:1100px;margin:auto}
-@media(max-width:800px){main{grid-template-columns:1fr}}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;min-width:0}
-nav{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
-nav button{border:1px solid var(--bd);background:none;color:inherit;padding:6px 12px;border-radius:20px;cursor:pointer}
-nav button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
-.tab{display:none;max-height:70vh;overflow:auto}.tab.on{display:block}
-.row{padding:6px 8px;border-bottom:1px solid var(--bd);cursor:pointer;direction:ltr;text-align:left;word-break:break-all}
-.row:hover{background:var(--bg)}
-#phone{width:360px;height:640px;max-width:100%;margin:auto;border:10px solid #222;border-radius:28px;background:#fff;color:#111;overflow:auto;direction:ltr;font-family:Roboto,system-ui,sans-serif}
-#icon{width:64px;height:64px;border-radius:14px;background:var(--bd)}
-input.q{width:100%;padding:8px;margin-bottom:8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:inherit;direction:ltr}
-dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;direction:ltr;text-align:left}dt{opacity:.6}dd{margin:0;word-break:break-all}
-</style>
+<title>מריץ אפליקציות</title>
+<meta name="description" content="פותחים קובץ APK והאפליקציה רצה בדפדפן – בלי אמולטור ובלי התקנה">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<header><h1>APK Web Viewer</h1><span id="st">גררו קובץ APK לכאן</span>
-<button class="btn" id="run" style="border:0">▶ הרצה</button>
-<label class="btn">בחירת APK<input id="f" type="file" accept=".apk,.zip" hidden></label></header>
-<main>
-<section class="card">
-<nav id="tabs"></nav>
-<div class="tab" id="t-info"></div>
-<div class="tab" id="t-lay"></div>
-<div class="tab" id="t-cls"><input class="q" id="q" placeholder="סינון מחלקות…"><div id="cls"></div></div>
-<div class="tab" id="t-files"></div>
-</section>
-<section class="card"><div id="phone"></div><pre id="log" style="direction:ltr;text-align:left;max-height:160px;overflow:auto;font-size:12px"></pre></section>
+<header class="top">
+ <div class="brand"><span class="logo">▶</span><div><h1>מריץ אפליקציות</h1><small>אפליקציות אנדרואיד רצות כאן בדפדפן</small></div></div>
+ <label class="big-btn" id="pickBtn">בחירת קובץ APK<input id="f" type="file" accept=".apk,.xapk,.apks,.apkm,.zip" hidden></label>
+</header>
+<main id="main">
+ <section class="stage">
+  <div class="phone" id="phone">
+   <div class="screen" id="scr">
+    <div class="sbar" id="sb"><span id="sbTime"></span><span class="sbIcons">📶 🔋<b id="sbBat">87%</b></span></div>
+    <div class="appArea" id="appArea">
+     <div class="welcome" id="welcome">
+      <div class="wicon">📱</div>
+      <h2>פותחים APK, והאפליקציה רצה כאן</h2>
+      <p>בלי אמולטור ובלי התקנה. הקובץ לא נשלח לשום מקום, הכול רץ אצלכם בדפדפן.</p>
+      <label class="big-btn light">בחירת קובץ APK<input id="f2" type="file" accept=".apk,.xapk,.apks,.apkm,.zip" hidden></label>
+      <button class="linkbtn" id="demoBtn">אין לכם קובץ? נסו אפליקציית דוגמה</button>
+      <p class="hint">אפשר גם לגרור קובץ לכאן</p>
+     </div>
+    </div>
+    <div class="layer" id="ovl"></div>
+    <div class="layer" id="dlgs"></div>
+    <div class="layer" id="pops"></div>
+    <div class="layer toastL" id="toasts"></div>
+    <div class="shade" id="shade" hidden><div class="shadeHead">התראות</div><div id="shadeList"></div><button class="shadeClose" id="shadeClose">סגירה</button></div>
+   </div>
+   <div class="navbar">
+    <button id="navBack" title="חזרה" aria-label="חזרה">◀</button>
+    <button id="navHome" title="מסך הבית" aria-label="מסך הבית">●</button>
+    <button id="navMenu" title="תפריט" aria-label="תפריט">≡</button>
+   </div>
+  </div>
+ </section>
+ <aside class="side">
+  <div class="card appcard" id="appCard" hidden>
+   <div class="apphead"><img id="appIcon" alt=""><div><b id="appName"></b><small id="appVer"></small></div></div>
+   <div class="row-btns">
+    <button class="btn2" id="restartBtn">הפעלה מחדש</button>
+    <button class="btn2" id="closeBtn">סגירה</button>
+   </div>
+   <p class="status" id="st"></p>
+  </div>
+  <div class="card" id="introCard">
+   <h3>איך זה עובד</h3>
+   <p>האפליקציה עצמה רצה כאן בדפדפן: הקוד שלה מבוצע צעד אחר צעד, והמסכים שלה מוצגים בתוך הטלפון שבצד. אפשר ללחוץ, להקליד, לגלול, לשמור הגדרות, לקבל התראות ולשמוע צלילים.</p>
+   <p>מתאים בעיקר לאפליקציות פשוטות. אפליקציות שצריכות את שירותי גוגל, מצלמה, בלוטות׳ או מיקום לא ירוצו, או ירוצו רק בחלקן. פרטים ב<a href="https://github.com/Xnet2/apx/blob/main/SPEC.md" target="_blank" rel="noopener">אפיון</a>.</p>
+  </div>
+  <details class="card more" id="more">
+   <summary>הגדרות נוספות</summary>
+   <div class="tabs2" id="tabs2">
+    <button data-t="log" class="on">יומן</button><button data-t="miss">תאימות</button><button data-t="info">פרטי הקובץ</button><button data-t="opts">אפשרויות</button>
+   </div>
+   <div class="tpane on" id="t-log"><pre id="log"></pre><button class="btn2 small" id="clearLog">ניקוי היומן</button></div>
+   <div class="tpane" id="t-miss"><p class="muted">פונקציות של אנדרואיד שהאפליקציה ביקשה ועדיין לא ממומשות כאן. הן מוחזרות כ"ריקות", ולכן חלק מהאפליקציה אולי לא יעבוד.</p><ul id="miss"></ul></div>
+   <div class="tpane" id="t-info"><div id="info" class="muted">לא נטען קובץ.</div></div>
+   <div class="tpane" id="t-opts">
+    <label class="opt"><input type="checkbox" id="optDark"> מצב כהה לאפליקציה (אם היא תומכת)</label>
+    <label class="opt"><input type="checkbox" id="optLog" checked> לרשום הודעות Log של האפליקציה ביומן</label>
+    <label class="opt"><input type="checkbox" id="optSql" checked> לטעון תמיכה במסדי נתונים (SQLite) כשצריך</label>
+    <button class="btn2" id="wipeBtn">מחיקת הנתונים השמורים של האפליקציה</button>
+    <p class="muted">הגדרות וקבצים שהאפליקציה שומרת נשארים בדפדפן הזה בלבד.</p>
+   </div>
+  </details>
+ </aside>
 </main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="js/axml.js"></script>
-<script src="js/arsc.js"></script>
-<script src="js/render.js"></script>
+<div id="measure" aria-hidden="true"></div>
+<div class="drop" id="drop" hidden>שחררו את הקובץ כאן</div>
+<script src="js/zip.js"></script>
+<script src="js/res.js"></script>
+<script src="js/dex.js"></script>
+<script src="js/pkg.js"></script>
 <script src="js/vm.js"></script>
-<script src="js/lib.js"></script>
+<script src="js/java.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/android.js"></script>
+<script src="js/extra.js"></script>
+<script src="js/reflect.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

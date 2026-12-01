@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <il.xnet2.apxdemo.DrawView android:id="@+id/board" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:layout_above="@+id/bar" />
+    <LinearLayout android:id="@+id/bar" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_alignParentBottom="true" android:orientation="horizontal" android:padding="8dp">
+        <Button android:id="@+id/clear" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="ניקוי" />
+        <Button android:id="@+id/color" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="החלפת צבע" />
+    </LinearLayout>
+</RelativeLayout>
