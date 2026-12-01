@@ -19,7 +19,7 @@ async function loadPackage(buf,onStep=()=>{}){
  // טעינה מוקדמת של כל קובצי המשאבים, כדי שהריצה תהיה סינכרונית
  const owner={};for(const zz of zips)for(const n of zz.names())if(!(n in owner))owner[n]=zz;
  P.owner=owner;
- const resNames=Object.keys(owner).filter(n=>/^res\//.test(n)||/^assets\//.test(n)&&owner[n].files[n].usz<3e6);
+ const resNames=Object.keys(owner).filter(n=>/^res\//.test(n)||/^(assets|META-INF\/services)\//.test(n)&&owner[n].files[n].usz<3e6);
  let done=0;
  await Promise.all(resNames.map(async n=>{await owner[n].bytes(n);if(++done%200==0)onStep('קורא משאבים… '+done+'/'+resNames.length)}));
  P.bytes=n=>{const zz=owner[n];if(!zz)return null;const f=zz.files[n];return f.cache||null};

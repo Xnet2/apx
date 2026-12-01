@@ -179,7 +179,9 @@ const host={
  saveFile(name,bytes){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes]));a.download=name;a.click();this.toast('הקובץ נשמר להורדות')},
  // ---------- פרגמנטים ----------
  showFragment(f,container){const a=AM.top();if(!a)return;const fm=a.getSupportFragmentManager();const fb=f.$b||f;if(!container.vid||container.vid<0)container.setId(View.generateViewId());if(fb.added&&fb.view&&fb.view.parent===container)return;fm.attach(fb,container.vid,null)},
- addFragmentByName(name,container,ctx){const d=desc(name);if(!vm.C[d]){vm.report('Fragment מספרייה: '+name);return}const o=vm.mk(d);vm.callInit(o);const a=(ctx&&ctx.getSupportFragmentManager?ctx:AM.top());if(!a)return;if(!container.vid||container.vid<0)container.setId(View.generateViewId());a.getSupportFragmentManager().attach(o.$b,container.vid,null)},
+ addFragmentByName(name,container,ctx,attrs){const d=desc(name);if(!vm.C[d]){vm.report('Fragment מספרייה: '+name);return}const o=vm.mk(d);vm.callInit(o);const a=(ctx&&ctx.getSupportFragmentManager?ctx:AM.top());if(!a)return;if(!container.vid||container.vid<0)container.setId(View.generateViewId());
+  // כמו באנדרואיד: Fragment מקבל את מאפייני ה-XML שלו (למשל app:navGraph) לפני שהוא נוצר
+  o.$b.act=a;if(attrs)vm.call(o,'onInflate',[a.$J,attrs,null]);a.getSupportFragmentManager().attach(o.$b,container.vid,null)},
  appIcon(){return this.iconDrawable||null},
  // ---------- טעינה והרצה ----------
  async load(file,name){
