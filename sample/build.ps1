@@ -1,4 +1,4 @@
-# בונה את sample\demo.bin (אפליקציית הדוגמה של מריץ האפליקציות) עם ה-JDK וה-SDK שכבר מותקנים במחשב.
+# בונה את sample\demo.apk (אפליקציית הדוגמה של מריץ האפליקציות) עם ה-JDK וה-SDK שכבר מותקנים במחשב.
 $ErrorActionPreference = 'Stop'
 # aapt2 לא מסתדר עם נתיבים בעברית: מעתיקים לתיקייה תחת VODOS-build ועובדים עם נתיבים קצרים (8.3).
 $fso = New-Object -ComObject Scripting.FileSystemObject
@@ -64,6 +64,6 @@ if (-not (Test-Path $keystore)) {
 }
 & "$bt\apksigner.bat" sign --ks $keystore --ks-pass "pass:$pass" --min-sdk-version 21 --out "$out\demo.apk" "$out\aligned.apk"
 if ($LASTEXITCODE) { throw 'apksigner' }
-# נשמר בסיומת bin כי נטפרי חוסם הורדה של קובצי apk
-Copy-Item "$out\demo.apk" "$PSScriptRoot\demo.bin" -Force
-(Get-Item "$PSScriptRoot\demo.bin").Length
+
+Copy-Item "$out\demo.apk" "$PSScriptRoot\demo.apk" -Force
+(Get-Item "$PSScriptRoot\demo.apk").Length

@@ -235,7 +235,9 @@ const host={
 window.host=host;
 // ---------- אירועי הדף ----------
 const pick=f=>{if(f)host.load(f,f.name)};
-$('#demoBtn').onclick=()=>{host.msg('טוען את אפליקציית הדוגמה…','');fetch('sample/demo.bin').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()}).then(b=>host.load(b,'demo.apk')).catch(e=>host.msg('לא הצלחתי לטעון את הדוגמה',String(e.message||e)))};
+// הורדת APK מהרשת: סינון (למשל נטפרי) עלול לחסום, ואז מחזירים הסבר ברור
+const fetchApk=u=>fetch(u).then(r=>{const blocked=r.status==418||/text\/html/.test(r.headers.get('content-type')||'');if(blocked)throw new Error('ההורדה נחסמה, כנראה על ידי הסינון (למשל נטפרי). אפשר להוריד את הקובץ בדרך אחרת ולבחור אותו מהמחשב.');if(!r.ok)throw new Error('ההורדה נכשלה ('+r.status+')');return r.arrayBuffer()});
+$('#demoBtn').onclick=()=>{host.msg('טוען את אפליקציית הדוגמה…','');fetchApk('sample/demo.apk').then(b=>host.load(b,'demo.apk')).catch(e=>host.msg('לא הצלחתי לטעון את הדוגמה',String(e.message||e),'',['בחירת קובץ APK',()=>$('#f').click()]))};
 $('#f').onchange=e=>pick(e.target.files[0]);$('#f2').onchange=e=>pick(e.target.files[0]);
 let dragN=0;document.addEventListener('dragenter',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){dragN++;$('#drop').hidden=false}});
 document.addEventListener('dragleave',()=>{if(--dragN<=0){dragN=0;$('#drop').hidden=true}});document.addEventListener('dragover',e=>e.preventDefault());
@@ -253,4 +255,4 @@ document.addEventListener('keydown',e=>{if(e.key=='Escape'&&vm&&AM.top()&&!/INPU
 if(navigator.getBattery)navigator.getBattery().then(b=>{const u=()=>{host.battery=Math.round(b.level*100);host.charging=b.charging;$('#sbBat').textContent=host.battery+'%'};u();b.onlevelchange=u;b.onchargingchange=u}).catch(()=>{});
 window.addEventListener('resize',()=>host.relayoutSoon());
 // טעינה מכתובת: ‎?apk=https://...
-(()=>{const u=new URLSearchParams(location.search).get('apk');if(!u)return;host.msg('מוריד את הקובץ…','');fetch(u).then(r=>{if(!r.ok)throw new Error('הורדה נכשלה ('+r.status+')');return r.arrayBuffer()}).then(b=>host.load(b,u.split('/').pop())).catch(e=>host.msg('לא הצלחתי להוריד את הקובץ',e.message))})();
+(()=>{const u=new URLSearchParams(location.search).get('apk');if(!u)return;host.msg('מוריד את הקובץ…','');fetchApk(u).then(b=>host.load(b,u.split('/').pop())).catch(e=>host.msg('לא הצלחתי להוריד את הקובץ',e.message))})();
