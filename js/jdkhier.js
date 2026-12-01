@@ -64,7 +64,7 @@ Object.assign(JClass.prototype,{
 LIB['Ljava/lang/reflect/Constructor;'].prototype.isAccessible=function(){return true};
 class ProcOwnerL extends JObject{static get(){return PROC_OWNER_I}getLifecycle(){return PROC_LIFE}attach(){}['attach$lifecycle_process_release'](){}activityStarted(){}activityResumed(){}activityPaused(){}activityStopped(){}}
 const PROC_OWNER_I=new ProcOwnerL();PROC_LIFE.owner=PROC_OWNER_I;
-def('androidx.lifecycle.ProcessLifecycleOwner',ProcOwnerL);ProcOwnerL.newInstance=PROC_OWNER_I;ProcOwnerL.Companion={get:()=>PROC_OWNER_I,$cn:'Landroidx/lifecycle/ProcessLifecycleOwner$Companion;'};
+def('androidx.lifecycle.ProcessLifecycleOwner',ProcOwnerL);ProcOwnerL.newInstance=PROC_OWNER_I;ProcOwnerL.Companion={get:()=>PROC_OWNER_I,'init$lifecycle_process_release'(){},$cn:'Landroidx/lifecycle/ProcessLifecycleOwner$Companion;'};
 // ServiceLoader: קורא את META-INF/services מתוך ה-APK (Kotlin coroutines, Room ועוד מוצאים כך רכיבים)
 class SvcLoader extends JObject{
  static load(c){const l=new SvcLoader();l.c=c;return l}static loadInstalled(c){return SvcLoader.load(c)}
