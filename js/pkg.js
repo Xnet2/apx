@@ -37,7 +37,9 @@ async function loadPackage(buf,onStep=()=>{}){
  P.res.rtl=P.app&&P.app.attrs.supportsRtl?P.res.bool(P.app.attrs.supportsRtl):false;
  P.versionName=A(m,'versionName');
  const walk=(e,f)=>{f(e);e.kids.forEach(k=>walk(k,f))};
- P.activities=[];P.perms=[];P.services=[];P.receivers=[];
+ P.activities=[];P.perms=[];P.services=[];P.receivers=[];P.providers=[];
+ // רכיב במניפסט לפי סוג ושם מלא
+ P.component=(tag,name)=>{let r=null;const w=e=>{if(!r&&e.tag==tag&&full(A(e,'name'))==name)r=e;e.kids.forEach(w)};w(m);return r};
  const full=n=>!n?n:n[0]=='.'?P.pkgName+n:n.includes('.')?n:P.pkgName+'.'+n;
  walk(m,e=>{
   if(e.tag=='uses-permission')P.perms.push(A(e,'name'));
@@ -47,6 +49,7 @@ async function loadPackage(buf,onStep=()=>{}){
    P.activities.push({name:target,el:e,main,launcher,label:A(e,'label'),theme:e.attrs.theme});
   }
   if(e.tag=='service')P.services.push(full(A(e,'name')));
+  if(e.tag=='provider')P.providers.push({name:full(A(e,'name')),el:e,auth:A(e,'authorities')});
   if(e.tag=='receiver')P.receivers.push(full(A(e,'name')));
  });
  P.mainActivity=(P.activities.find(a=>a.main&&a.launcher)||P.activities.find(a=>a.main)||P.activities[0]||{}).name||null;

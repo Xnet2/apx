@@ -16,6 +16,8 @@ const d2l=x=>{_cv.setFloat64(0,x);return Number(_cv.getBigInt64(0))};
 const U1=[x=>-x|0,x=>~x,x=>-x,x=>-x-1,x=>-x,x=>-x,x=>x,x=>Math.fround(x),x=>x,x=>Number(BigInt.asIntN(32,BigInt(Math.trunc(x)))),x=>Math.fround(x),x=>x,toInt,toLong,x=>x,toInt,toLong,x=>Math.fround(x),x=>x<<24>>24,x=>x&65535,x=>x<<16>>16];
 class JT{constructor(o){this.o=o}}           // חריגת Java שנזרקת
 const PUSH={},YIELD={};
+// עזרי androidx דקים: אם ה-APK כולל אותם, הגרסה שלו רצה (R8 מכניס לתוכם גם קוד אחר של האפליקציה)
+const DEX_WINS=/^androidx\.(tracing\.|core\.os\.(TraceCompat|HandlerCompat|LocaleListCompat)|core\.app\.(NotificationManagerCompat|NotificationCompat|ActivityCompat|NotificationChannelCompat)|core\.content\.(ContextCompat|res\.ResourcesCompat|pm\.PackageInfoCompat)|core\.view\.(ViewCompat|WindowCompat)|core\.graphics\.(ColorUtils|drawable\.DrawableCompat)|core\.text\.HtmlCompat)/;
 const TOSTR=new Set(['append','valueOf','print','println','insert','toString']);
 // גודל כל פקודה (ביחידות של 16 ביט)
 const ISZ=new Uint8Array(256).fill(1);
@@ -63,7 +65,8 @@ const VALUE_CTOR=new Set(['Ljava/lang/String;','Ljava/lang/Integer;','Ljava/lang
 class VM{
  constructor(P,host){
   this.P=P;this.host=host;this.C={};this.S={};this.ids=0;this.miss=new Map();this.steps=0;this.cur=null;this.threads=new Set();
-  for(const dx of P.dex)for(const c of dx.classes())if(!this.C[c.name]&&!LIB[c.name])this.C[c.name]=c;
+  this.SH={};
+  for(const dx of P.dex)for(const c of dx.classes()){if(this.C[c.name]||this.SH[c.name])continue;if(LIB[c.name]&&!DEX_WINS.test(jname(c.name)))this.SH[c.name]=c;else this.C[c.name]=c}
   this.boundary=new Set();
  }
  cls(n){const c=this.C[n];if(c&&!c.ready){c.ready=1;c.lazy()}return c}
@@ -72,6 +75,8 @@ class VM{
   const s=this.S[n]={};c.sf.forEach((f,i)=>{let v=c.sv[i];if(v===undefined)v=DEF(f.type);else if(v&&v.$enum)v=null;s[f.name]=v});
   const m=c.m['<clinit>()V'];if(m)this.callM(m,[]);
  }
+ // מחלקה מה-APK שמוסתרת על ידי מימוש שלנו: השדות והמתודות הסטטיות שחסרים במימוש נלקחים ממנה
+ shInit(n){const c=this.SH[n];if(!c||c.shDone)return;c.shDone=1;if(!c.ready){c.ready=1;c.lazy()}const s=this.S['SH:'+n]={};c.sf.forEach((f,i)=>{let v=c.sv[i];if(v===undefined)v=DEF(f.type);else if(v&&v.$enum)v=null;s[f.name]=v});const m=c.m['<clinit>()V'];if(m){try{this.callM(m,[])}catch(e){}}}
  report(k){this.miss.set(k,(this.miss.get(k)||0)+1);if(this.miss.get(k)==1&&this.host.onMissing)this.host.onMissing(k)}
  thr(d,m){const L=LIB[d]||LIB['Ljava/lang/RuntimeException;'];const e=new L();e.$cn=e.$cn||d;e.$init(m);throw new JT(e)}
  // יצירת אובייקט של האפליקציה. אם הוא יורש ממחלקת מערכת – נוצר גם "בסיס" ממומש ($b)
@@ -179,6 +184,7 @@ class VM{
   const key=mr.name+mr.proto.sig;let m;
   if(kind==4){ // static
    if(this.C[mr.cls]){this.clinit(mr.cls);m=this.findM(this.cls(mr.cls),key);if(!m){const c=this.cls(mr.cls);for(let x=c;x&&!m;x=this.cls(x.sup))m=x.m[key]&&x.m[key].cf?x.m[key]:null}if(m){this.pushFrame(th,m,a);return PUSH}}
+   {const L=LIB[mr.cls];if(!(L&&typeof L[mr.name]=="function")){const sc=this.SH[mr.cls];if(sc){if(!sc.ready){sc.ready=1;sc.lazy()}const sm=sc.m[key];if(sm&&sm.cf){this.shInit(mr.cls);this.pushFrame(th,sm,a);return PUSH}}}}
    return this.libStatic(mr,a);
   }
   const o=a[0];
@@ -278,6 +284,7 @@ class VM{
    for(const i of c.ifs){this.clinit(i);if(this.S[i]&&name in this.S[i])return this.S[i]}n=c.sup;
    if(n&&!this.C[n]){cls=n;break}}
   const L=LIB[cls];if(L&&name in L)return L;
+  const sc=this.SH[cls];if(sc){if(!sc.ready){sc.ready=1;sc.lazy()}if(sc.sf.some(f=>f.name==name)){this.shInit(cls);return this.S["SH:"+cls]}}
   return null;
  }
  // ---------- לולאת ההרצה ----------
@@ -409,7 +416,7 @@ class JClass{
  getPackage(){const n=jname(this.d);return{getName:()=>n.slice(0,n.lastIndexOf('.'))}}
  desiredAssertionStatus(){return false}
  getClassLoader(){return null}
- isAssignableFrom(c){return vm.isa(c.d,this.d)}
+ isAssignableFrom(c){if(c==null)vm.thr(NPE,"isAssignableFrom(null)");return vm.isa(c.d,this.d)}
  newInstance(){const o=vm.mk2(this.d);vm.callInit(o);return o}
  getEnumConstants(){const c=vm.cls(this.d);if(!c)return[];vm.clinit(this.d);const s=vm.S[this.d];return Object.values(s).filter(x=>x&&x.$c&&x.$c.name==this.d)}
  getComponentType(){return this.d[0]=='['?JClass.of(this.d.slice(1)):null}
