@@ -32,5 +32,9 @@
         <Button android:id="@+id/dialog" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="פתיחת דיאלוג" />
         <Button android:id="@+id/draw" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="לוח ציור" />
         <Button android:id="@+id/notify" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="שליחת התראה בעוד 3 שניות" />
+        <Button android:id="@+id/camera" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="צילום תמונה" />
+        <ImageView android:id="@+id/photo" android:layout_width="match_parent" android:layout_height="200dp"
+            android:scaleType="centerCrop" android:visibility="gone" android:layout_marginTop="8dp" />
+        <Button android:id="@+id/ble" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="בלוטות׳ (BLE)" />
     </LinearLayout>
 </ScrollView>

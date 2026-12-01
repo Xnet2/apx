@@ -49,7 +49,12 @@ public class MainActivity extends Activity {
         findViewById(R.id.draw).setOnClickListener(v -> startActivity(new Intent(this, DrawActivity.class)));
         findViewById(R.id.dialog).setOnClickListener(v -> showDialog());
         findViewById(R.id.notify).setOnClickListener(v -> scheduleNotification());
+        findViewById(R.id.camera).setOnClickListener(v ->
+                startActivityForResult(new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE), TAKE_PHOTO));
+        findViewById(R.id.ble).setOnClickListener(v -> startActivity(new Intent(this, BleActivity.class)));
     }
+
+    private static final int TAKE_PHOTO = 8;
 
     public void sayHello(View v) {
         String name = ((EditText) findViewById(R.id.name)).getText().toString().trim();
@@ -101,6 +106,18 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
+        if (req == TAKE_PHOTO) {
+            if (res == RESULT_OK && data != null && data.getExtras() != null) {
+                android.graphics.Bitmap bmp = (android.graphics.Bitmap) data.getExtras().get("data");
+                android.widget.ImageView photo = (android.widget.ImageView) findViewById(R.id.photo);
+                photo.setImageBitmap(bmp);
+                photo.setVisibility(View.VISIBLE);
+                Toast.makeText(this, "צולמה תמונה " + bmp.getWidth() + "×" + bmp.getHeight(), Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "הצילום בוטל", Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
         if (req == PICK_FRUIT && res == RESULT_OK && data != null) {
             String fruit = data.getStringExtra("fruit");
             prefs.edit().putString("fruit", fruit).apply();
