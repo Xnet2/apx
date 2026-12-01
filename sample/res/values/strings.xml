@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">אפליקציית דוגמה</string>
+    <string name="list_title">בחירת פרי</string>
+    <string name="draw_title">לוח ציור</string>
+    <string name="hello">שלום, %1$s!</string>
+    <string name="name_hint">מה השם שלך?</string>
+    <string-array name="fruits">
+        <item>תפוח</item><item>בננה</item><item>תמר</item><item>רימון</item><item>תאנה</item><item>ענבים</item><item>זית</item>
+    </string-array>
+    <color name="accent">#FF2563EB</color>
+</resources>

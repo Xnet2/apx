@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="16dp">
+
+        <TextView android:id="@+id/greeting" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="ברוכים הבאים" android:textSize="24sp" android:textStyle="bold" />
+
+        <EditText android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:hint="@string/name_hint" android:inputType="textPersonName" android:layout_marginTop="8dp" />
+
+        <Button android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="להגיד שלום" android:onClick="sayHello" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical"
+            android:background="@drawable/card" android:padding="12dp" android:layout_marginTop="12dp">
+            <Button android:id="@+id/minus" android:layout_width="56dp" android:layout_height="wrap_content" android:text="−" />
+            <TextView android:id="@+id/counter" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:gravity="center" android:text="0" android:textSize="32sp" />
+            <Button android:id="@+id/plus" android:layout_width="56dp" android:layout_height="wrap_content" android:text="+" />
+        </LinearLayout>
+
+        <CheckBox android:id="@+id/remember" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="לזכור את המונה גם אחרי סגירה" android:checked="true" android:layout_marginTop="8dp" />
+
+        <TextView android:id="@+id/fruit" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="עוד לא נבחר פרי" android:layout_marginTop="12dp" />
+
+        <Button android:id="@+id/pick" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="בחירת פרי מרשימה" />
+        <Button android:id="@+id/dialog" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="פתיחת דיאלוג" />
+        <Button android:id="@+id/draw" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="לוח ציור" />
+        <Button android:id="@+id/notify" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="שליחת התראה בעוד 3 שניות" />
+    </LinearLayout>
+</ScrollView>
