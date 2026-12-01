@@ -3,17 +3,23 @@
 const LIB={};               // מחלקות מערכת ממומשות ב-JS, לפי מתאר: 'Landroid/widget/TextView;'
 const desc=n=>'L'+n.replace(/\./g,'/')+';';
 const jname=d=>d&&d[0]=='L'?d.slice(1,-1).replace(/\//g,'.'):d;
-function def(names,c){for(const n of[].concat(names))LIB[desc(n)]=c;if(typeof c=='function'&&!c.$jn)c.$jn=desc([].concat(names)[0]);return c}
+function def(names,c){for(const n of[].concat(names))LIB[desc(n)]=c;if(typeof c=='function'&&!Object.prototype.hasOwnProperty.call(c,'$jn'))c.$jn=desc([].concat(names)[0]);return c}
 const DEF=t=>t=='V'?undefined:'ZBSCIJFD'.includes(t[0])?0:null;
 const S16=x=>x<<16>>16;
 const toInt=x=>x!=x?0:x>=2147483647?2147483647:x<=-2147483648?-2147483648:Math.trunc(x);
-const toLong=x=>x!=x?0:x>=9223372036854775807?9223372036854775807:x<=-9223372036854775808?-9223372036854775808:Math.trunc(x);
+// long: מספר רגיל כשהוא קטן מ-2^53, ו-BigInt כשהוא גדול (כדי לשמור על דיוק מלא של 64 ביט)
+const LB=x=>typeof x=="bigint"?x:BigInt(Math.trunc(Number(x)||0));
+const LN=x=>{x=BigInt.asIntN(64,x);return x>=-9007199254740991n&&x<=9007199254740991n?Number(x):x};
+// מחלקות שמקבלות long מדויק (BigInt); לכל השאר מועבר מספר רגיל
+const LONG_OK=/Long;|AtomicLong|FieldUpdater|Ljava\/lang\/(String|StringBuilder|StringBuffer);|PrintStream|Writer/;
+const LONGM={longValue:x=>x,intValue:x=>Number(BigInt.asIntN(32,x)),shortValue:x=>Number(BigInt.asIntN(16,x)),byteValue:x=>Number(BigInt.asIntN(8,x)),doubleValue:x=>Number(x),floatValue:x=>Math.fround(Number(x)),toString:x=>x.toString(),equals:(x,o)=>typeof o=='bigint'&&o==x,hashCode:x=>Number(BigInt.asIntN(32,x^(x>>32n))),compareTo:(a,b)=>a>b?1:a<b?-1:0,getClass:()=>JClass.of('Ljava/lang/Long;')};
+const toLong=x=>x!=x?0:x>=9223372036854775807?9223372036854775807n:x<=-9223372036854775808?-9223372036854775808n:LN(BigInt(Math.trunc(x)));
 const _cv=new DataView(new ArrayBuffer(8));
 const i2f=x=>{_cv.setInt32(0,x);return _cv.getFloat32(0)};
 const f2i=x=>{_cv.setFloat32(0,x);return _cv.getInt32(0)};
 const l2d=x=>{_cv.setBigInt64(0,BigInt(Math.trunc(x)));return _cv.getFloat64(0)};
 const d2l=x=>{_cv.setFloat64(0,x);return Number(_cv.getBigInt64(0))};
-const U1=[x=>-x|0,x=>~x,x=>-x,x=>-x-1,x=>-x,x=>-x,x=>x,x=>Math.fround(x),x=>x,x=>Number(BigInt.asIntN(32,BigInt(Math.trunc(x)))),x=>Math.fround(x),x=>x,toInt,toLong,x=>x,toInt,toLong,x=>Math.fround(x),x=>x<<24>>24,x=>x&65535,x=>x<<16>>16];
+const U1=[x=>-x|0,x=>~x,x=>typeof x=="bigint"?LN(-x):-x,x=>LN(~LB(x)),x=>-x,x=>-x,x=>x,x=>Math.fround(x),x=>x,x=>Number(BigInt.asIntN(32,LB(x))),x=>Math.fround(Number(x)),x=>Number(x),toInt,toLong,x=>x,toInt,toLong,x=>Math.fround(x),x=>x<<24>>24,x=>x&65535,x=>x<<16>>16];
 class JT{constructor(o){this.o=o}}           // חריגת Java שנזרקת
 const PUSH={},YIELD={};
 // עזרי androidx דקים: אם ה-APK כולל אותם, הגרסה שלו רצה (R8 מכניס לתוכם גם קוד אחר של האפליקציה)
@@ -25,12 +31,24 @@ const ISZ=new Uint8Array(256).fill(1);
  s(0x02,0x02,2);s(0x03,0x03,3);s(0x05,0x05,2);s(0x06,0x06,3);s(0x08,0x08,2);s(0x09,0x09,3);s(0x13,0x13,2);s(0x14,0x14,3);s(0x15,0x16,2);s(0x17,0x17,3);s(0x18,0x18,5);s(0x19,0x1a,2);s(0x1b,0x1b,3);
  s(0x1c,0x1c,2);s(0x1f,0x20,2);s(0x22,0x23,2);s(0x24,0x26,3);s(0x29,0x29,2);s(0x2a,0x2c,3);s(0x2d,0x3d,2);s(0x44,0x6d,2);s(0x6e,0x72,3);s(0x74,0x78,3);s(0x90,0xaf,2);s(0xd0,0xe2,2);s(0xfa,0xfb,4);s(0xfc,0xfd,3);s(0xfe,0xff,2)})();
 function isz(I,pc){const w=I[pc];if((w&255)==0&&w){const k=w>>8;if(k==1)return 4+I[pc+1]*2;if(k==2)return 2+I[pc+1]*4;if(k==3)return 4+((I[pc+1]*(I[pc+2]|(I[pc+3]<<16))+1)>>1)}return ISZ[w&255]}
+// האוגר שפקודה כותבת אליו (או -1)
+function destReg(I,pc){const w=I[pc],op=w&255,A=(w>>8)&15,AA=w>>8;
+ if(op==0x01||op==0x04||op==0x07)return A;if(op==0x02||op==0x05||op==0x08)return AA;if(op==0x03||op==0x06||op==0x09)return I[pc+1];
+ if(op>=0x0a&&op<=0x0d)return AA;if(op==0x12)return A;if(op>=0x13&&op<=0x1c)return AA;if(op==0x1f||op==0x22)return AA;if(op==0x20||op==0x21||op==0x23)return A;
+ if(op>=0x2d&&op<=0x31)return AA;if(op>=0x44&&op<=0x4a)return AA;if(op>=0x52&&op<=0x58)return A;if(op>=0x60&&op<=0x66)return AA;
+ if(op>=0x7b&&op<=0x8f)return A;if(op>=0x90&&op<=0xaf)return AA;if(op>=0xb0&&op<=0xcf)return A;if(op>=0xd0&&op<=0xd7)return A;if(op>=0xd8&&op<=0xe2)return AA;return-1}
 // זיהוי קבועים שהם בעצם float/double (ב-Dalvik קבוע הוא רק ביטים)
 function floatConsts(m){
  const I=m.code.insns,n=I.length,out=new Uint8Array(n),d=m.d;let any=0;
  const use=(pc,reg)=>{
   for(let k=0;k<24&&pc<n;k++){
    const w=I[pc],op=w&255,A=(w>>8)&15,B=w>>12,AA=w>>8;
+   // שימוש כמספר: גודל מערך, אינדקס, או ערך במערך שאינו אובייקט
+   if(op==0x23&&B==reg)return 0;if(op==0x21&&B==reg)return 3;
+   if(op>=0x44&&op<=0x51){if((I[pc+1]>>8)==reg)return 0;if((I[pc+1]&255)==reg)return 3;if(AA==reg)return op==0x4d?3:0}
+   if(op>=0x2b&&op<=0x2c&&AA==reg)return 0;if(op>=0x34&&op<=0x37&&(A==reg||B==reg))return 0;if(op>=0x3a&&op<=0x3d&&AA==reg)return 0;
+   if(op>=0x52&&op<=0x5f&&B==reg)return 3;
+   // האוגר נדרס בלי שנקרא: אין מידע
    if(op>=0xa6&&op<=0xaf){const b=I[pc+1]&255,c=I[pc+1]>>8;if(b==reg||c==reg||(op>=0xab&&(b+1==reg||c+1==reg)))return op<=0xaa?1:2}
    else if(op>=0xc6&&op<=0xcf){if(A==reg||B==reg)return op<=0xca?1:2;if(AA==reg)return 0}
    else if(op>=0x2d&&op<=0x30){const b=I[pc+1]&255,c=I[pc+1]>>8;if(b==reg||c==reg)return op<=0x2e?1:2}
@@ -52,11 +70,86 @@ function floatConsts(m){
    if((op>=0x0e&&op<=0x11)||op==0x27)return 0;
    if(op==0x28){pc+=(w>>8)<<24>>24;continue}if(op==0x29){pc+=S16(I[pc+1]);continue}if(op==0x2a){pc+=I[pc+1]|(I[pc+2]<<16);continue}
    if(op>=0x0a&&op<=0x0d&&AA==reg)return 0;
+   {const dd=destReg(I,pc);if(dd==reg)return 0}
    pc+=isz(I,pc);
   }
   return 0;
  };
  for(let pc=0;pc<n;){const w=I[pc],op=w&255;if(op>=0x12&&op<=0x19){const t=use(pc+isz(I,pc),op==0x12?(w>>8)&15:w>>8);if(t){out[pc]=t;any=1}}pc+=isz(I,pc)}
+ return any?out:null;
+}
+// לכל בדיקת if-eqz/if-nez: מה יכול להגיע לאוגר? באנדרואיד null ו-0 נבדקים באותה פקודה, ואצלנו Integer מקופסה
+// עם הערך 0 הוא המספר 0. ניתוח זרימה קדימה על גרף הבקרה (כמו המאמת של אנדרואיד) עם הסוגים:
+// Z=קבוע 0/null, I=מספר, R=אובייקט. אם רק אובייקטים מגיעים, הבדיקה היא null בלבד (k=1)
+// איזה קבועי 0 הם בעצם null? עוקבים (בזרימה על גרף הבקרה) אחרי כל const 0 עד המקומות שבהם הוא משמש.
+// אם אחד מהם הוא שימוש כאובייקט (פרמטר מסוג אובייקט, שדה, מערך, return-object...), הקבוע הוא null.
+function nullConsts(m){
+ const I=m.code.insns,n=I.length,regs=m.code.regs,tr=m.code.tr;if(n*regs>3e6)return;
+ const L32=o=>I[o]|(I[o+1]<<16),st=new Map(),work=[],marked=new Set();
+ const cp=s=>s.map(x=>x?new Set(x):null);
+ const merge=(pc,s)=>{const o=st.get(pc);if(!o){st.set(pc,cp(s));work.push(pc);return}let ch=false;for(let i=0;i<regs;i++){const a=s[i];if(!a)continue;const b=o[i];if(!b){o[i]=new Set(a);ch=true;continue}for(const x of a)if(!b.has(x)){b.add(x);ch=true}}if(ch)work.push(pc)};
+ merge(0,new Array(regs).fill(null));
+ let guard=0;
+ while(work.length&&guard++<200000){
+  const pc=work.pop(),s=cp(st.get(pc)),w=I[pc],op=w&255,A=(w>>8)&15,B=w>>12,AA=w>>8;
+  for(const t of tr)if(pc>=t.s&&pc<t.s+t.n)for(const[,ad]of t.h)merge(ad,s);
+  const use=r=>{const x=s[r];if(x)for(const p of x)marked.add(p)};
+  if(op>=0x6e&&op<=0x78&&op!=0x73){const rg=op>=0x74,mr=m.d.method(I[pc+1]),cnt=rg?AA:B,cr=I[pc+2];
+   const rs=rg?Array.from({length:cnt},(_,i)=>cr+i):[cr&15,(cr>>4)&15,(cr>>8)&15,cr>>12,A].slice(0,cnt);let j=0;
+   if(op!=0x71&&op!=0x77)use(rs[j++]);for(const p of mr.proto.params){if(p[0]=='L'||p[0]=='[')use(rs[j]);j++;if(p=='J'||p=='D')j++}}
+  else if(op>=0x52&&op<=0x5f){use(B);if(op==0x5b)use(A)}
+  else if(op==0x69)use(AA);
+  else if(op>=0x44&&op<=0x51){use(I[pc+1]&255);if(op==0x4d)use(AA)}
+  else if(op==0x11||op==0x27||op==0x1d||op==0x1e||op==0x1f)use(AA);
+  else if(op==0x20||op==0x21)use(B);
+  const d=destReg(I,pc);
+  if(op>=0x01&&op<=0x09){const src=op==1||op==4||op==7?B:op==2||op==5||op==8?I[pc+1]:I[pc+2];s[d]=s[src]?new Set(s[src]):null}
+  else if((op==0x12&&(B<<28>>28)==0)||(op==0x13&&S16(I[pc+1])==0)||(op==0x14&&L32(pc+1)==0)||(op==0x15&&I[pc+1]==0))s[d]=new Set([pc]);
+  else if(d>=0){s[d]=null;if(d+1<regs&&(op==0x0b||(op>=0x16&&op<=0x19)||op==0x45||op==0x53||op==0x61))s[d+1]=null}
+  if((op>=0x0e&&op<=0x11)||op==0x27)continue;
+  if(op==0x28){merge(pc+((w>>8)<<24>>24),s);continue}if(op==0x29){merge(pc+S16(I[pc+1]),s);continue}if(op==0x2a){merge(pc+L32(pc+1),s);continue}
+  if(op>=0x32&&op<=0x3d)merge(pc+S16(I[pc+1]),s);
+  if(op==0x2b||op==0x2c){const q=pc+L32(pc+1),k=I[q+1];for(let i=0;i<k;i++)merge(pc+(op==0x2b?L32(q+4+2*i):L32(q+2+2*k+2*i)),s)}
+  const nx=pc+isz(I,pc);if(nx<n)merge(nx,s);
+ }
+ if(!marked.size)return;
+ const fc=m.code.fc||(m.code.fc=new Uint8Array(n));
+ for(const p of marked)if(!fc[p])fc[p]=3;
+}
+function zeroKinds(m){
+ const I=m.code.insns,n=I.length,regs=m.code.regs,ins=m.code.ins,tr=m.code.tr;
+ if(n*regs>3e6)return null;
+ const Z=1,IN=2,R=4,L32=o=>I[o]|(I[o+1]<<16),st=new Map(),work=[];
+ const init=new Uint8Array(regs);{let k=regs-ins;if(!m.static)init[k++]=R;for(const p of m.params){init[k++]=p[0]=='L'||p[0]=='['?R:IN;if(p=='J'||p=='D')init[k++]=IN}}
+ const merge=(pc,s)=>{let o=st.get(pc);if(!o){st.set(pc,s.slice());work.push(pc);return}let ch=false;for(let i=0;i<regs;i++){const v=o[i]|s[i];if(v!=o[i]){o[i]=v;ch=true}}if(ch)work.push(pc)};
+ merge(0,init);
+ let guard=0;
+ while(work.length&&guard++<200000){
+  const pc=work.pop(),s=st.get(pc).slice(),w=I[pc],op=w&255,A=(w>>8)&15,B=w>>12,AA=w>>8;
+  // אם יש try סביב הפקודה, גם המטפל בחריגה מקבל את המצב
+  for(const t of tr)if(pc>=t.s&&pc<t.s+t.n)for(const[,ad]of t.h)merge(ad,s);
+  const set=(r,v)=>{if(r<regs)s[r]=v};
+  if(op==0x01||op==0x04||op==0x07)set(A,s[B]);else if(op==0x02||op==0x05||op==0x08)set(AA,s[I[pc+1]]);else if(op==0x03||op==0x06||op==0x09)set(I[pc+1],s[I[pc+2]]);
+  else if(op==0x0a||op==0x0b)set(AA,IN);else if(op==0x0c||op==0x0d)set(AA,R);
+  else if(op==0x12)set(A,(B<<28>>28)==0?Z:IN);else if(op==0x13)set(AA,S16(I[pc+1])==0?Z:IN);else if(op==0x14)set(AA,L32(pc+1)==0?Z:IN);else if(op==0x15)set(AA,I[pc+1]==0?Z:IN);
+  else if(op>=0x16&&op<=0x19){set(AA,IN);set(AA+1,IN)}
+  else if(op==0x1a||op==0x1b||op==0x1c||op==0x22)set(AA,R);else if(op==0x1f)set(AA,R);else if(op==0x20||op==0x21)set(A,IN);else if(op==0x23)set(A,R);
+  else if(op>=0x2d&&op<=0x31)set(AA,IN);else if(op>=0x44&&op<=0x4a)set(AA,op==0x46?R:IN);
+  else if(op>=0x52&&op<=0x58)set(A,op==0x54?R:IN);else if(op>=0x60&&op<=0x66)set(AA,op==0x62?R:IN);
+  else if(op>=0x7b&&op<=0x8f)set(A,IN);else if(op>=0x90&&op<=0xaf)set(AA,IN);else if(op>=0xb0&&op<=0xcf)set(A,IN);else if(op>=0xd0&&op<=0xd7)set(A,IN);else if(op>=0xd8&&op<=0xe2)set(AA,IN);
+  // ממשיכים לפקודות הבאות
+  if((op>=0x0e&&op<=0x11)||op==0x27)continue;
+  if(op==0x28){merge(pc+((w>>8)<<24>>24),s);continue}if(op==0x29){merge(pc+S16(I[pc+1]),s);continue}if(op==0x2a){merge(pc+L32(pc+1),s);continue}
+  if(op>=0x32&&op<=0x3d)merge(pc+S16(I[pc+1]),s);
+  if(op==0x2b||op==0x2c){const q=pc+L32(pc+1),k=I[q+1];for(let i=0;i<k;i++)merge(pc+(op==0x2b?L32(q+4+2*i):L32(q+2+2*k+2*i)),s)}
+  const nx=pc+isz(I,pc);if(nx<n)merge(nx,s);
+ }
+ const out=new Uint8Array(n);let any=0;
+ const zn=new Map();
+ for(const[pc,s]of st){const op=I[pc]&255;
+  if((op>=0x6e&&op<=0x78&&op!=0x73)||op==0x5b||op==0x69||op==0x4d||op==0x11||op==0x27){const zs=[];for(let r=0;r<regs;r++)if(s[r]&Z)zs.push(r);if(zs.length)zn.set(pc,new Set(zs))}
+  if(op!=0x38&&op!=0x39)continue;const v=s[I[pc]>>8];const k=v&Z?3:v&R?1:v&IN?2:0;if(k){out[pc]=k;any=1}}
+ m.code.zn=zn.size?zn:null;
  return any?out:null;
 }
 class JThread{constructor(name){this.frames=[];this.name=name||'main';this.base=0;this.sleep=0;this.dead=false}}
@@ -72,11 +165,11 @@ class VM{
  cls(n){const c=this.C[n];if(c&&!c.ready){c.ready=1;c.lazy()}return c}
  clinit(n){
   const c=this.cls(n);if(!c||c.inited)return;c.inited=1;if(c.sup)this.clinit(c.sup);
-  const s=this.S[n]={};c.sf.forEach((f,i)=>{let v=c.sv[i];if(v===undefined)v=DEF(f.type);else if(v&&v.$enum)v=null;s[f.name]=v});
+  const s=this.S[n]={};c.sf.forEach((f,i)=>{let v=c.sv[i];if(v===undefined)v=DEF(f.type);else if(v&&v.$enum)v=null;else if(v&&v.$type)v=JClass.of(v.$type);s[f.name]=v});
   const m=c.m['<clinit>()V'];if(m)this.callM(m,[]);
  }
  // מחלקה מה-APK שמוסתרת על ידי מימוש שלנו: השדות והמתודות הסטטיות שחסרים במימוש נלקחים ממנה
- shInit(n){const c=this.SH[n];if(!c||c.shDone)return;c.shDone=1;if(!c.ready){c.ready=1;c.lazy()}const s=this.S['SH:'+n]={};c.sf.forEach((f,i)=>{let v=c.sv[i];if(v===undefined)v=DEF(f.type);else if(v&&v.$enum)v=null;s[f.name]=v});const m=c.m['<clinit>()V'];if(m){try{this.callM(m,[])}catch(e){}}}
+ shInit(n){const c=this.SH[n];if(!c||c.shDone)return;c.shDone=1;if(!c.ready){c.ready=1;c.lazy()}const s=this.S['SH:'+n]={};c.sf.forEach((f,i)=>{let v=c.sv[i];if(v===undefined)v=DEF(f.type);else if(v&&v.$enum)v=null;else if(v&&v.$type)v=JClass.of(v.$type);s[f.name]=v});const m=c.m['<clinit>()V'];if(m){try{this.callM(m,[])}catch(e){}}}
  report(k){this.miss.set(k,(this.miss.get(k)||0)+1);if(this.miss.get(k)==1&&this.host.onMissing)this.host.onMissing(k)}
  thr(d,m){const L=LIB[d]||LIB['Ljava/lang/RuntimeException;'];const e=new L();e.$cn=e.$cn||d;e.$init(m);throw new JT(e)}
  // יצירת אובייקט של האפליקציה. אם הוא יורש ממחלקת מערכת – נוצר גם "בסיס" ממומש ($b)
@@ -117,12 +210,13 @@ class VM{
  }
  typeOf(o){
   if(o==null)return null;if(o.$c)return o.$c.name;if(typeof o=='string')return'Ljava/lang/String;';
-  if(typeof o=='number')return'Ljava/lang/Integer;';if(typeof o=='boolean')return'Ljava/lang/Boolean;';
+  if(typeof o=='number')return'Ljava/lang/Integer;';if(typeof o=='bigint')return'Ljava/lang/Long;';if(typeof o=='boolean')return'Ljava/lang/Boolean;';
   if(Array.isArray(o)||ArrayBuffer.isView(o))return'['+(o.$t||'Ljava/lang/Object;');
   if(o.$stub)return o.$stub;return o.$cn||(o.constructor&&o.constructor.$jn)||'Ljava/lang/Object;';
  }
  inst(o,t){
   if(o==null)return false;if(t=='Ljava/lang/Object;')return true;
+  if(typeof o=='bigint')return['Ljava/lang/Long;','Ljava/lang/Number;','Ljava/lang/Comparable;','Ljava/io/Serializable;'].includes(t);
   if(typeof o=='number')return['Ljava/lang/Integer;','Ljava/lang/Number;','Ljava/lang/Long;','Ljava/lang/Double;','Ljava/lang/Float;','Ljava/lang/Comparable;','Ljava/lang/Short;','Ljava/lang/Byte;','Ljava/lang/Character;','Ljava/lang/Boolean;'].includes(t)&&(t!='Ljava/lang/Integer;'||Number.isInteger(o)||true);
   if(typeof o=='string')return['Ljava/lang/String;','Ljava/lang/CharSequence;','Ljava/lang/Comparable;','Ljava/io/Serializable;'].includes(t);
   if(o.$c)return this.isa(o.$c.name,t);
@@ -154,7 +248,7 @@ class VM{
  safe(f){try{return f()}catch(e){this.host.crash(e)}finally{this.host.afterEvent&&this.host.afterEvent()}}
  pushFrame(th,m,args){
   if(!m.code)m.code=m.d.code(m.cf);
-  const c=m.code;if(c.fc===undefined)c.fc=floatConsts(m);
+  const c=m.code;if(c.fc===undefined){c.fc=floatConsts(m);nullConsts(m)}if(c.zk===undefined)c.zk=zeroKinds(m);
   const r=new Array(c.regs).fill(0);let k=c.regs-c.ins,ai=0;
   if(!m.static)r[k++]=args[ai++];for(const p of m.params){r[k++]=args[ai++];if(p=='J'||p=='D')k++}
   if(th.frames.length>2500)this.thr('Ljava/lang/StackOverflowError;','stack');
@@ -204,6 +298,7 @@ class VM{
    if(p=='Z')a[j]=!!x;else if(p=='C')a[j]=String.fromCharCode(x);
    else if((p=='F'||p=='D')&&TOSTR.has(mr.name)&&typeof x=='number'&&(mr.name=='toString'||/String|Print|Writer|Editable/.test(mr.cls))){a[j]=p=='F'?fltStr(x):dblStr(x)}
    else if(p=='F'&&Number.isInteger(x)&&Math.abs(x)>=0x800000){const f=i2f(x);if(isFinite(f)&&Math.abs(f)>1e-6&&Math.abs(f)<1e7)a[j]=f}
+   else if(typeof x=='bigint'&&!LONG_OK.test(mr.cls))a[j]=Number(x);
    else if(p=='D'&&Number.isInteger(x)&&Math.abs(x)>=2**52){const f=l2d(x);if(isFinite(f)&&Math.abs(f)>1e-9&&Math.abs(f)<1e12)a[j]=f}
    else if(x&&x.$b&&p[0]=='L')a[j]=x.$b;}
   return a;
@@ -213,7 +308,7 @@ class VM{
   if(t=='V')return undefined;
   if(t=='Z')return v?1:0;
   if(t=='C')return typeof v=='string'?v.charCodeAt(0)||0:v|0;
-  if('BSIJFD'.includes(t))return typeof v=='number'?v:typeof v=='boolean'?+v:v==null?0:+v||0;
+  if('BSIJFD'.includes(t))return typeof v=='number'?v:typeof v=='bigint'?(t=='J'?LN(v):Number(BigInt.asIntN(32,v))):typeof v=='boolean'?+v:v==null?0:+v||0;
   if(v===undefined)return null;
   if(v&&v.$app)return v.$app;
   return v;
@@ -241,6 +336,7 @@ class VM{
   const n=mr.name,self=a[0];
   this.marshal(mr,a,1);a=a.slice(1);
   if(typeof o=='string'){const f=Str[n];if(!f){this.report('String.'+n+'()');return this.ret(mr,this.dflt(mr.proto.ret))}return this.ret(mr,f(o,...a))}
+  if(typeof o=='bigint'){const f=LONGM[n];if(!f){this.report('Long.'+n+'()');return this.ret(mr,this.dflt(mr.proto.ret))}return this.ret(mr,f(o,...a))}
   if(typeof o=='number'||typeof o=='boolean'){const f=Num[n];if(!f){this.report('Number.'+n+'()');return this.ret(mr,0)}return this.ret(mr,f(+o,...a))}
   if(Array.isArray(o)||ArrayBuffer.isView(o)){if(n=='clone'){const c=o.slice();c.$t=o.$t;return c}return this.objM(o,mr,a)}
   if(o.$val){ // new String(...) / new Integer(...) – הערך נקבע בבנאי
@@ -272,10 +368,15 @@ class VM{
  }
  bin(i,a,b){
   if(i<11)switch(i){case 0:return a+b|0;case 1:return a-b|0;case 2:return Math.imul(a,b);case 3:if(!b)this.thr(ARITH,'divide by zero');return a/b|0;case 4:if(!b)this.thr(ARITH,'divide by zero');return a%b|0;case 5:return a&b;case 6:return a|b;case 7:return a^b;case 8:return a<<b;case 9:return a>>b;default:return a>>>b|0}
-  if(i<22){i-=11;const B=BigInt,N=x=>Number(B.asIntN(64,x)),s=B(b&63),T=x=>B(Math.trunc(x));
-   switch(i){case 0:{const r=a+b;return Number.isSafeInteger(r)?r:N(T(a)+T(b))}case 1:{const r=a-b;return Number.isSafeInteger(r)?r:N(T(a)-T(b))}case 2:{const r=a*b;return Number.isSafeInteger(r)?r:N(T(a)*T(b))}
-    case 3:if(!b)this.thr(ARITH,'divide by zero');return Math.trunc(a/b);case 4:if(!b)this.thr(ARITH,'divide by zero');return a%b;
-    case 5:return N(T(a)&T(b));case 6:return N(T(a)|T(b));case 7:return N(T(a)^T(b));case 8:return N(T(a)<<s);case 9:return N(T(a)>>s);default:return N(B.asUintN(64,T(a))>>s)}}
+  if(i<22){i-=11;const num=typeof a=='number'&&typeof b=='number';
+   switch(i){
+    case 0:if(num){const r=a+b;if(Number.isSafeInteger(r))return r}return LN(LB(a)+LB(b));
+    case 1:if(num){const r=a-b;if(Number.isSafeInteger(r))return r}return LN(LB(a)-LB(b));
+    case 2:if(num){const r=a*b;if(Number.isSafeInteger(r))return r}return LN(LB(a)*LB(b));
+    case 3:if(b==0)this.thr(ARITH,'divide by zero');return num?Math.trunc(a/b):LN(LB(a)/LB(b));
+    case 4:if(b==0)this.thr(ARITH,'divide by zero');return num?a%b:LN(LB(a)%LB(b));
+    case 5:return LN(LB(a)&LB(b));case 6:return LN(LB(a)|LB(b));case 7:return LN(LB(a)^LB(b));
+    case 8:return LN(LB(a)<<BigInt(Number(b)&63));case 9:return LN(LB(a)>>BigInt(Number(b)&63));default:return LN(BigInt.asUintN(64,LB(a))>>BigInt(Number(b)&63))}}
   const f=i<27?Math.fround:x=>x;i=(i-22)%5;return f([a+b,a-b,a*b,a/b,a%b][i]);
  }
  catchAt(c,pc,e){for(const t of c.tr)if(pc>=t.s&&pc<t.s+t.n)for(const[ty,ad]of t.h)if(ty==null||this.inst(e,ty))return ad;return-1}
@@ -303,17 +404,17 @@ class VM{
       case 10:case 11:case 12:r[AA]=th.ret;pc++;break;
       case 13:r[AA]=f.exc;pc++;break;
       case 14:case 15:case 16:case 17:{
-       const v=op==14?undefined:r[AA];th.frames.pop();
+       let v=op==14?undefined:r[AA];if(op==17&&v===0&&f.c.zn&&f.c.zn.get(pc)&&f.c.zn.get(pc).has(AA))v=null;th.frames.pop();
        if(th.frames.length<=th.base){th.result=v;return'done'}
        f=th.frames[th.frames.length-1];r=f.r;I=f.c.insns;pc=f.pc+3;d=f.m.d;fc=f.c.fc;th.ret=v;break}
       case 0x12:{let v=B<<28>>28;if(fc&&fc[pc]){if(fc[pc]==1)v=i2f(v);else if(fc[pc]==3&&v===0)v=null}r[A]=v;pc++;break}
       case 0x13:{let v=S16(I[pc+1]);if(fc&&fc[pc]){if(fc[pc]==1)v=i2f(v);else if(fc[pc]==3&&v===0)v=null}r[AA]=v;pc+=2;break}
-      case 0x14:{let v=L32(pc+1);if(fc&&fc[pc]==1)v=i2f(v);r[AA]=v;pc+=3;break}
-      case 0x15:{let v=I[pc+1]<<16;if(fc&&fc[pc]==1)v=i2f(v);r[AA]=v;pc+=2;break}
+      case 0x14:{let v=L32(pc+1);if(fc&&fc[pc]==1)v=i2f(v);else if(fc&&fc[pc]==3&&v===0)v=null;r[AA]=v;pc+=3;break}
+      case 0x15:{let v=I[pc+1]<<16;if(fc&&fc[pc]==1)v=i2f(v);else if(fc&&fc[pc]==3&&v===0)v=null;r[AA]=v;pc+=2;break}
       case 0x16:{let v=S16(I[pc+1]);if(fc&&fc[pc]==2)v=l2d(v);r[AA]=v;pc+=2;break}
       case 0x17:{let v=L32(pc+1);if(fc&&fc[pc]==2)v=l2d(v);r[AA]=v;pc+=3;break}
-      case 0x18:{const big=BigInt.asIntN(64,BigInt(L32(pc+1)>>>0)|(BigInt(L32(pc+3))<<32n));let v;if(fc&&fc[pc]==2){_cv.setBigInt64(0,big);v=_cv.getFloat64(0)}else v=Number(big);r[AA]=v;pc+=5;break}
-      case 0x19:{let v;if(fc&&fc[pc]==2){_cv.setBigInt64(0,BigInt(S16(I[pc+1]))<<48n);v=_cv.getFloat64(0)}else v=S16(I[pc+1])*2**48;r[AA]=v;pc+=2;break}
+      case 0x18:{const big=BigInt.asIntN(64,BigInt(L32(pc+1)>>>0)|(BigInt(L32(pc+3))<<32n));let v;if(fc&&fc[pc]==2){_cv.setBigInt64(0,big);v=_cv.getFloat64(0)}else v=LN(big);r[AA]=v;pc+=5;break}
+      case 0x19:{let v;if(fc&&fc[pc]==2){_cv.setBigInt64(0,BigInt(S16(I[pc+1]))<<48n);v=_cv.getFloat64(0)}else v=LN(BigInt(S16(I[pc+1]))<<48n);r[AA]=v;pc+=2;break}
       case 0x1a:r[AA]=d.str(I[pc+1]);pc+=2;break;
       case 0x1b:r[AA]=d.str(L32(pc+1)>>>0);pc+=3;break;
       case 0x1c:r[AA]=JClass.of(d.type(I[pc+1]));pc+=2;break;
@@ -322,12 +423,12 @@ class VM{
       case 0x20:r[A]=this.inst(r[B],d.type(I[pc+1]))?1:0;pc+=2;break;
       case 0x21:if(r[B]==null)this.thr(NPE,'Attempt to get length of null array');r[A]=r[B].length;pc++;break;
       case 0x22:{const t=d.type(I[pc+1]);r[AA]=this.mk2(t);pc+=2;break}
-      case 0x23:{const t=d.type(I[pc+1]),n=r[B];if(n<0)this.thr('Ljava/lang/NegativeArraySizeException;',''+n);const a=new Array(n).fill(DEF(t.slice(1)));a.$t=t.slice(1);r[A]=a;pc+=2;break}
+      case 0x23:{const t=d.type(I[pc+1]),n=Number(r[B]??0)|0;if(n<0)this.thr('Ljava/lang/NegativeArraySizeException;',''+n);const a=new Array(n).fill(DEF(t.slice(1)));a.$t=t.slice(1);r[A]=a;pc+=2;break}
       case 0x24:case 0x25:{const rg=op==0x25,n=rg?AA:B,cr=I[pc+2];const a=Array.from({length:n},(_,i)=>r[rg?cr+i:[cr&15,(cr>>4)&15,(cr>>8)&15,cr>>12,A][i]]);a.$t=d.type(I[pc+1]).slice(1);th.ret=a;pc+=3;break}
       case 0x26:{const q=pc+L32(pc+1),ww=I[q+1],n=L32(q+2),dv=new DataView(I.buffer),a=r[AA],t=a.$t;
        for(let i=0;i<n;i++){const o=(q+4)*2+i*ww;a[i]=ww==1?dv.getInt8(o):ww==2?(t=='C'?dv.getUint16(o,true):dv.getInt16(o,true)):ww==4?(t=='F'?dv.getFloat32(o,true):dv.getInt32(o,true)):(t=='D'?dv.getFloat64(o,true):Number(dv.getBigInt64(o,true)))}
        pc+=3;break}
-      case 0x27:{const x=r[AA];if(x==null)this.thr(NPE,'throw null');throw new JT(x)}
+      case 0x27:{const x=r[AA];if(x==null||x===0)this.thr(NPE,'throw null');throw new JT(x)}
       case 0x28:pc+=(w>>8)<<24>>24;break;
       case 0x29:pc+=S16(I[pc+1]);break;
       case 0x2a:pc+=L32(pc+1);break;
@@ -335,35 +436,37 @@ class VM{
        if(op==0x2b){const i=v-L32(q+2);if(i>=0&&i<n)t=L32(q+4+2*i)}else for(let i=0;i<n;i++)if(L32(q+2+2*i)==v){t=L32(q+2+2*n+2*i);break}
        pc+=t;break}
       case 0x2d:case 0x2e:case 0x2f:case 0x30:case 0x31:{const a=r[I[pc+1]&255],b=r[I[pc+1]>>8];r[AA]=a>b?1:a<b?-1:a==b?0:(op&1?-1:1);pc+=2;break}
-      case 0x32:{const a=r[A],b=r[B];pc+=(a===b||(a==null&&b==null))?S16(I[pc+1]):2;break}
-      case 0x33:{const a=r[A],b=r[B];pc+=(a===b||(a==null&&b==null))?2:S16(I[pc+1]);break}
+      case 0x32:{const a=r[A],b=r[B];pc+=(a===b||(a==null&&(b==null||b===0))||(a===0&&b==null))?S16(I[pc+1]):2;break}
+      case 0x33:{const a=r[A],b=r[B];pc+=(a===b||(a==null&&(b==null||b===0))||(a===0&&b==null))?2:S16(I[pc+1]);break}
       case 0x34:pc+=r[A]<r[B]?S16(I[pc+1]):2;break;
       case 0x35:pc+=r[A]>=r[B]?S16(I[pc+1]):2;break;
       case 0x36:pc+=r[A]>r[B]?S16(I[pc+1]):2;break;
       case 0x37:pc+=r[A]<=r[B]?S16(I[pc+1]):2;break;
-      case 0x38:{const x=r[AA];pc+=(x===0||x==null||x===false)?S16(I[pc+1]):2;break}
-      case 0x39:{const x=r[AA];pc+=(x===0||x==null||x===false)?2:S16(I[pc+1]);break}
+      case 0x38:{const x=r[AA],k=f.c.zk&&f.c.zk[pc];pc+=(k==1?x==null:(x===0||x==null||x===false))?S16(I[pc+1]):2;break}
+      case 0x39:{const x=r[AA],k=f.c.zk&&f.c.zk[pc];pc+=(k==1?x==null:(x===0||x==null||x===false))?2:S16(I[pc+1]);break}
       case 0x3a:pc+=r[AA]<0?S16(I[pc+1]):2;break;
       case 0x3b:pc+=r[AA]>=0?S16(I[pc+1]):2;break;
       case 0x3c:pc+=r[AA]>0?S16(I[pc+1]):2;break;
       case 0x3d:pc+=r[AA]<=0?S16(I[pc+1]):2;break;
       default:
-       if(op>=0x44&&op<=0x51){const a=r[I[pc+1]&255],i=r[I[pc+1]>>8];if(a==null)this.thr(NPE,'Attempt to read from null array');if(i<0||i>=a.length)this.thr(AIOOBE,'length='+a.length+'; index='+i);
-        if(op<0x4b){const v=a[i];r[AA]=v===undefined?0:v}else a[i]=r[AA];pc+=2;break}
+       if(op>=0x44&&op<=0x51){const a=r[I[pc+1]&255],i=r[I[pc+1]>>8]??0;if(a==null)this.thr(NPE,'Attempt to read from null array');if(i<0||i>=a.length)this.thr(AIOOBE,'length='+a.length+'; index='+i);
+        if(op<0x4b){const v=a[i];r[AA]=v===undefined?(op==0x46?null:0):v}else a[i]=op==0x4d&&r[AA]===0&&f.c.zn&&f.c.zn.get(pc)&&f.c.zn.get(pc).has(AA)?null:r[AA];pc+=2;break}
        if(op>=0x52&&op<=0x5f){const fd=d.field(I[pc+1]),o=r[B];if(o==null)this.thr(NPE,'Attempt to read from field \''+fd.name+'\' on a null object reference');
         if(op<0x59){let v;if(o.$c){if(o.f[fd.name]!==undefined||!o.$b||this.C[fd.cls])v=o.f[fd.name];else v=o.$b[fd.name]}else v=o[fd.name];
          if(v===undefined)v=DEF(fd.type);else if(typeof v=='boolean')v=+v;else if(v&&v.$app)v=v.$app;r[A]=v}
-        else{const v=r[A];if(o.$c){if(this.C[fd.cls]||!o.$b||!(fd.name in o.$b))o.f[fd.name]=v;else o.$b[fd.name]=fd.type=='Z'?!!v:v}else o[fd.name]=fd.type=='Z'?!!v:(v&&v.$b?v.$b:v);if(!o.$c&&o.$changed)o.$changed(fd.name)}
+        else{let v=r[A];if(op==0x5b&&v===0&&f.c.zn&&f.c.zn.get(pc)&&f.c.zn.get(pc).has(A))v=null;if(o.$c){if(this.C[fd.cls]||!o.$b||!(fd.name in o.$b))o.f[fd.name]=v;else o.$b[fd.name]=fd.type=='Z'?!!v:v}else o[fd.name]=fd.type=='Z'?!!v:(v&&v.$b?v.$b:v);if(!o.$c&&o.$changed)o.$changed(fd.name)}
         pc+=2;break}
        if(op>=0x60&&op<=0x6d){const fd=d.field(I[pc+1]),s=this.sref(fd.cls,fd.name);
         if(op<0x67){let v;if(s){v=s[fd.name];if(v&&v.$app)v=v.$app;if(typeof v=='boolean')v=+v}else{this.report(jname(fd.cls)+'.'+fd.name);v=DEF(fd.type)}r[AA]=v===undefined?DEF(fd.type):v}
-        else{if(s)s[fd.name]=r[AA];else{const c=this.cls(fd.cls);if(c){this.clinit(fd.cls);(this.S[fd.cls]||(this.S[fd.cls]={}))[fd.name]=r[AA]}}}
+        else{if(op==0x69&&r[AA]===0&&f.c.zn&&f.c.zn.get(pc)&&f.c.zn.get(pc).has(AA))r[AA]=null;if(s)s[fd.name]=r[AA];else{const c=this.cls(fd.cls);if(c){this.clinit(fd.cls);(this.S[fd.cls]||(this.S[fd.cls]={}))[fd.name]=r[AA]}}}
         pc+=2;break}
        if(op>=0x6e&&op<=0x78&&op!=0x73){
         const rg=op>=0x74,kind=op-(rg?0x74:0x6e),mr=d.method(I[pc+1]),cr=I[pc+2];
         const cnt=rg?AA:B,a=[];
-        if(rg){let j=cr;if(kind!=3)a.push(r[j++]);for(const p of mr.proto.params){a.push(r[j++]);if(p=='J'||p=='D')j++}}
-        else{const rs=[cr&15,(cr>>4)&15,(cr>>8)&15,cr>>12,A];let j=0;if(kind!=3)a.push(r[rs[j++]]);for(const p of mr.proto.params){a.push(r[rs[j++]]);if(p=='J'||p=='D')j++}}
+        // קבוע null שמגיע לפרמטר מסוג אובייקט: מעבירים null אמיתי ולא 0
+        const zs=f.c.zn&&f.c.zn.get(pc),rv=(rr,p)=>{const v=r[rr];return v===0&&zs&&(p[0]=='L'||p[0]=='[')&&zs.has(rr)?null:v};
+        if(rg){let j=cr;if(kind!=3)a.push(r[j++]);for(const p of mr.proto.params){a.push(rv(j,p));j++;if(p=='J'||p=='D')j++}}
+        else{const rs=[cr&15,(cr>>4)&15,(cr>>8)&15,cr>>12,A];let j=0;if(kind!=3)a.push(r[rs[j++]]);for(const p of mr.proto.params){a.push(rv(rs[j],p));j++;if(p=='J'||p=='D')j++}}
         f.pc=pc;
         const res=this.invoke(kind+1,mr,a,th);
         if(res===PUSH){f=th.frames[th.frames.length-1];r=f.r;I=f.c.insns;pc=0;d=f.m.d;fc=f.c.fc;break}

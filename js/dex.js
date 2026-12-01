@@ -27,9 +27,9 @@ class Dex{
   const h=this.u[p.i++],t=h&31,n=(h>>5)+1;
   if(t==0x1e)return null;if(t==0x1f)return h>>5;
   if(t==0x1c){const k=this.uleb(p),a=[];for(let i=0;i<k;i++)a.push(this.ev(p));return a}
-  if(t==0x1d){this.uleb(p);const k=this.uleb(p);for(let i=0;i<k;i++){this.uleb(p);this.ev(p)}return null}
+  if(t==0x1d)return this.encAnn(p);
   let X=0n;for(let i=0;i<n;i++)X|=BigInt(this.u[p.i++])<<BigInt(8*i);let x=Number(X);
-  if(t==0x17)return this.str(x);if(t==0x18)return this.type(x);
+  if(t==0x17)return this.str(x);if(t==0x18)return{$type:this.type(x)};
   if(t==0x10){const b=new DataView(new ArrayBuffer(4));b.setUint32(0,x*2**(8*(4-n)));return b.getFloat32(0)}
   if(t==0x11){const b=new DataView(new ArrayBuffer(8));b.setBigUint64(0,X<<BigInt(8*(8-n)));return b.getFloat64(0)}
   if(t==0x1b)return{$enum:this.field(x)};
@@ -44,17 +44,26 @@ class Dex{
     if(z<=0)h.push([null,this.uleb(p)]);tr.push({s:g(t),n:this.u16(t+4),h})}}
   return{regs,ins,insns,tr};
  }
+ // annotations: של המחלקה, השדות, המתודות והפרמטרים
+ encAnn(p){const type=this.type(this.uleb(p)),n=this.uleb(p),el={};for(let i=0;i<n;i++){const nm=this.str(this.uleb(p));el[nm]=this.ev(p)}return{$ann:true,type,el}}
+ annSet(off){const out=[];if(!off)return out;const n=this.g(off);for(let i=0;i<n;i++){const ai=this.g(off+4+4*i),p={i:ai+1};const a=this.encAnn(p);a.vis=this.u[ai];out.push(a)}return out}
+ annDir(off){const r={cls:[],f:{},m:{},p:{}};if(!off)return r;const g=this.g;r.cls=this.annSet(g(off));const fs=g(off+4),ms=g(off+8),ps=g(off+12);let p=off+16;
+  for(let i=0;i<fs;i++){const fd=this.field(g(p));r.f[fd.name]=this.annSet(g(p+4));p+=8}
+  for(let i=0;i<ms;i++){const mr=this.method(g(p));r.m[mr.name+mr.proto.sig]=this.annSet(g(p+4));p+=8}
+  for(let i=0;i<ps;i++){const mr=this.method(g(p)),lo=g(p+4),n=g(lo),list=[];for(let k=0;k<n;k++)list.push(this.annSet(g(lo+4+4*k)));r.p[mr.name+mr.proto.sig]=list;p+=8}
+  return r}
  classNames(){const out=[];for(let i=0;i<this.n[5];i++)out.push(this.type(this.g(this.h[5]+i*32)));return out}
  classes(){
   const cn=this.n[5],co=this.h[5],g=this.g,out=[];
   for(let i=0;i<cn;i++){
-   const o=co+i*32,sup=g(o+8),c={name:this.type(g(o)),acc:g(o+4),sup:sup==0xFFFFFFFF?null:this.type(sup),ifs:this.tl(g(o+12)),m:{},sf:[],sv:[],ifl:[]},cd=g(o+24);
+   const o=co+i*32,sup=g(o+8),c={name:this.type(g(o)),acc:g(o+4),sup:sup==0xFFFFFFFF?null:this.type(sup),ifs:this.tl(g(o+12)),m:{},sf:[],sv:[],ifl:[]},cd=g(o+24),ad=g(o+20);
+   c.anns=()=>c._an||(c._an=this.annDir(ad));
    c.lazy=()=>{
     if(!cd)return;const p={i:cd},U=()=>this.uleb(p),ns=U(),ni=U(),nd=U(),nv=U();let x=0;
-    for(let k=0;k<ns;k++){x+=U();U();c.sf.push(this.field(x))}
-    x=0;for(let k=0;k<ni;k++){x+=U();U();c.ifl.push(this.field(x))}
+    for(let k=0;k<ns;k++){x+=U();const fa=U();const f=this.field(x);f.acc=fa;c.sf.push(f)}
+    x=0;for(let k=0;k<ni;k++){x+=U();const fa=U();const f=this.field(x);f.acc=fa;c.ifl.push(f)}
     for(const n of[nd,nv]){x=0;for(let k=0;k<n;k++){x+=U();const acc=U(),cf=U(),mr=this.method(x);
-     const key=mr.name+mr.proto.sig;if(!c.m[key])c.m[key]={name:mr.name,params:mr.proto.params,ret:mr.proto.ret,sig:mr.proto.sig,static:!!(acc&8),abs:!!(acc&0x400),cls:c,d:this,cf}}}
+     const key=mr.name+mr.proto.sig;if(!c.m[key])c.m[key]={name:mr.name,params:mr.proto.params,ret:mr.proto.ret,sig:mr.proto.sig,acc,static:!!(acc&8),abs:!!(acc&0x400),cls:c,d:this,cf}}}
     const sv=g(o+28);if(sv){const q={i:sv},n=this.uleb(q);for(let k=0;k<n;k++)c.sv.push(this.ev(q))}
    };
    out.push(c);

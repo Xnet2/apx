@@ -1,6 +1,6 @@
 // מימוש של ספריית Java הבסיסית (java.lang / java.util / org.json / java.io) מעל JavaScript
 const Str={},Num={};
-const txt=x=>x==null?'null':typeof x=='string'?x:typeof x=='number'?jnum(x):typeof x=='boolean'?String(x):x.$app?jstr(x.$app):jstr(x);
+const txt=x=>x==null?'null':typeof x=='string'?x:typeof x=='number'?jnum(x):typeof x=='boolean'||typeof x=='bigint'?String(x):x.$app?jstr(x.$app):jstr(x);
 // הצגת מספר כמו ב-Java (שלם בלי נקודה, double עם ‎.0)
 function jnum(x){return String(x)}
 function jstr(o){
@@ -11,7 +11,7 @@ function jstr(o){
  return(jname(vm.typeOf(o))||'Object')+'@'+(o.id||(o.id=++vm.ids)).toString(16);
 }
 const jeq=(a,b)=>{if(a===b)return true;if(a==null||b==null)return false;if(typeof a=='object'){if(a.$c)return!!vm.call(a,'equals',[b]);if(typeof a.equals=='function')return!!a.equals(b);return false}return a==b};
-const jhash=a=>{if(a==null)return 0;if(typeof a=='string')return Str.hashCode(a);if(typeof a=='number')return Number.isInteger(a)?a|0:Math.trunc(a*1000)|0;if(typeof a=='boolean')return a?1231:1237;if(a.$c){const h=vm.call(a,'hashCode');return h??(a.id||(a.id=++vm.ids))}if(typeof a.hashCode=='function')return a.hashCode();return a.id||(a.id=++vm.ids)};
+const jhash=a=>{if(a==null)return 0;if(typeof a=='bigint')return Number(BigInt.asIntN(32,a^(a>>32n)));if(typeof a=='string')return Str.hashCode(a);if(typeof a=='number')return Number.isInteger(a)?a|0:Math.trunc(a*1000)|0;if(typeof a=='boolean')return a?1231:1237;if(a.$c){const h=vm.call(a,'hashCode');return h??(a.id||(a.id=++vm.ids))}if(typeof a.hashCode=='function')return a.hashCode();return a.id||(a.id=++vm.ids)};
 const jcmp=(a,b)=>{if(typeof a=='string')return a<b?-1:a>b?1:0;if(typeof a=='number')return a<b?-1:a>b?1:0;if(a&&a.$c)return vm.call(a,'compareTo',[b])|0;if(a&&a.compareTo)return a.compareTo(b);return 0};
 const cmpFn=c=>c?(a,b)=>vm.call(c,'compare',[a,b])|0:jcmp;
 class JObject{$init(){}equals(o){return this===o}hashCode(){return this.id||(this.id=++vm.ids)}toString(){return jname(this.$cn||this.constructor.$jn||'Ljava/lang/Object;')+'@'+this.hashCode().toString(16)}getClass(){return JClass.of(this.$cn||this.constructor.$jn||'Ljava/lang/Object;')}}
@@ -87,13 +87,13 @@ function jformat(...a){
 }
 const nfe=s=>vm.thr('Ljava/lang/NumberFormatException;','For input string: "'+s+'"');
 const pInt=(s,r=10)=>{if(s==null)nfe(s);s=String(s);const re=r==10?/^[+-]?\d+$/:r==16?/^[+-]?[0-9a-f]+$/i:/^[+-]?[0-9a-z]+$/i;if(!re.test(s))nfe(s);const v=parseInt(s,r);if(v>2147483647||v<-2147483648)nfe(s);return v};
-const pLong=(s,r=10)=>{if(s==null||!/^[+-]?[0-9a-z]+$/i.test(s))nfe(s);const v=Number(BigInt.asIntN(64,r==10?BigInt(s):BigInt.asIntN(64,[...String(s).toLowerCase()].reduce((a,c)=>a*BigInt(r)+BigInt(parseInt(c,r)),0n))));return v};
+const pLong=(s,r=10)=>{if(s==null||!/^[+-]?[0-9a-z]+$/i.test(s))nfe(s);const v=LN(BigInt.asIntN(64,r==10?BigInt(s):BigInt.asIntN(64,[...String(s).toLowerCase()].reduce((a,c)=>a*BigInt(r)+BigInt(parseInt(c,r)),0n))));return v};
 const pDbl=s=>{s=String(s).trim();if(!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?[fFdD]?$|^[+-]?(NaN|Infinity)$/.test(s))nfe(s);return parseFloat(s)};
 const box={valueOf:x=>typeof x=='string'?pInt(x):x,hashCode:x=>x|0,compare:(a,b)=>a<b?-1:a>b?1:0,signum:x=>Math.sign(x),abs:Math.abs,max:Math.max,min:Math.min,sum:(a,b)=>a+b};
 def('java.lang.Number',{});
 def('java.lang.Integer',{...box,parseInt:pInt,valueOf:(x,r)=>typeof x=='string'?pInt(x,r):x,toString:(x,r)=>x==null?'null':(x|0).toString(r||10),toHexString:x=>(x>>>0).toString(16),toBinaryString:x=>(x>>>0).toString(2),toOctalString:x=>(x>>>0).toString(8),
  MAX_VALUE:2147483647,MIN_VALUE:-2147483648,SIZE:32,BYTES:4,bitCount:x=>{x>>>=0;let c=0;while(x){c+=x&1;x>>>=1}return c},reverse:x=>{let r=0;for(let i=0;i<32;i++){r=(r<<1)|(x&1);x>>>=1}return r|0},highestOneBit:x=>x?1<<(31-Math.clz32(x)):0,numberOfLeadingZeros:Math.clz32,numberOfTrailingZeros:x=>x?31-Math.clz32(x&-x):32,decode:s=>/^[+-]?0x/i.test(s)?parseInt(s,16):pInt(s),parseUnsignedInt:s=>pInt(s)|0,rotateLeft:(x,n)=>(x<<n)|(x>>>(32-n)),toUnsignedLong:x=>x>>>0,TYPE:JClass.of('I')});
-def('java.lang.Long',{...box,parseLong:pLong,valueOf:x=>typeof x=='string'?pLong(x):x,toString:(x,r)=>BigInt(Math.trunc(x)).toString(r||10),toHexString:x=>BigInt.asUintN(64,BigInt(Math.trunc(x))).toString(16),toBinaryString:x=>BigInt.asUintN(64,BigInt(Math.trunc(x))).toString(2),MAX_VALUE:9223372036854775807,MIN_VALUE:-9223372036854775808,hashCode:x=>Number(BigInt.asIntN(32,BigInt(Math.trunc(x))^(BigInt(Math.trunc(x))>>32n))),numberOfTrailingZeros:x=>{if(!x)return 64;let b=BigInt(x),n=0;while(!(b&1n)){b>>=1n;n++}return n},bitCount:x=>[...BigInt.asUintN(64,BigInt(x)).toString(2)].filter(c=>c=='1').length,signum:x=>Math.sign(x),TYPE:JClass.of('J')});
+def('java.lang.Long',{...box,parseLong:pLong,valueOf:x=>typeof x=='string'?pLong(x):x,toString:(x,r)=>LB(x).toString(r||10),toHexString:x=>BigInt.asUintN(64,LB(x)).toString(16),toBinaryString:x=>BigInt.asUintN(64,LB(x)).toString(2),MAX_VALUE:9223372036854775807n,MIN_VALUE:-9223372036854775808n,hashCode:x=>Number(BigInt.asIntN(32,LB(x)^(LB(x)>>32n))),numberOfTrailingZeros:x=>{if(!x)return 64;let b=BigInt(x),n=0;while(!(b&1n)){b>>=1n;n++}return n},bitCount:x=>[...BigInt.asUintN(64,BigInt(x)).toString(2)].filter(c=>c=='1').length,signum:x=>Math.sign(x),TYPE:JClass.of('J')});
 const dblStr=x=>{if(x!=x)return'NaN';if(!isFinite(x))return x>0?'Infinity':'-Infinity';if(Number.isInteger(x)&&Math.abs(x)<1e7)return x.toFixed(1);const a=Math.abs(x);if(a>=1e-3&&a<1e7)return String(x);return x.toExponential().replace('e+','E').replace('e','E').replace(/^(-?\d)E/,'$1.0E')};
 const fltStr=x=>{if(x!=x||!isFinite(x)||Number.isInteger(x))return dblStr(x);let p=1;while(p<9&&Math.fround(+x.toPrecision(p))!==x)p++;return dblStr(+x.toPrecision(p))};
 def('java.lang.Double',{...box,parseDouble:pDbl,valueOf:x=>typeof x=='string'?pDbl(x):x,toString:x=>dblStr(x),isNaN:x=>x!=x,isInfinite:x=>!isFinite(x)&&x==x,isFinite:x=>isFinite(x),MAX_VALUE:Number.MAX_VALUE,MIN_VALUE:Number.MIN_VALUE,POSITIVE_INFINITY:Infinity,NEGATIVE_INFINITY:-Infinity,NaN:NaN,doubleToLongBits:x=>d2l(x),doubleToRawLongBits:x=>d2l(x),longBitsToDouble:x=>l2d(x),hashCode:x=>{const b=BigInt(d2l(x));return Number(BigInt.asIntN(32,b^(b>>32n)))},TYPE:JClass.of('D')});
@@ -202,7 +202,7 @@ def('java.util.Stack',JStack);def('java.util.EmptyStackException',class extends 
 class PQ extends AL{$init(a,b){super.$init();this.c=a&&typeof a=='object'&&!a.toArray?a:b&&typeof b=='object'?b:null}add(x){this.a.push(x);this.a.sort(cmpFn(this.c));return true}offer(x){return this.add(x)}}
 def(['java.util.PriorityQueue','java.util.concurrent.PriorityBlockingQueue'],PQ);
 // מפתחות: מחרוזות ומספרים לפי ערך, אובייקטים לפי equals/hashCode
-const mkey=k=>k==null?'\0null':typeof k=='string'?'s'+k:typeof k=='number'?'n'+k:typeof k=='boolean'?'n'+(+k):(k.$c&&vm.has(k,'hashCode')&&vm.has(k,'equals'))?k:(k instanceof JClass)?k:k;
+const mkey=k=>k==null?'\0null':typeof k=='string'?'s'+k:typeof k=='number'||typeof k=='bigint'?'n'+k:typeof k=='boolean'?'n'+(+k):(k.$c&&vm.has(k,'hashCode')&&vm.has(k,'equals'))?k:(k instanceof JClass)?k:k;
 class HM extends JObject{
  $init(x){this.m=new Map();if(x&&typeof x=='object'&&x.entrySet)for(const[k,v]of x.m||[])this.m.set(k,v)}
  K(k){const mk=mkey(k);if(typeof mk=='object'&&mk&&mk.$c){for(const kk of this.m.keys())if(typeof kk=='object'&&kk&&jeq(kk,mk))return kk}return mk}
@@ -305,8 +305,9 @@ class Rnd extends JObject{
 }
 def(['java.util.Random','java.security.SecureRandom','java.util.concurrent.ThreadLocalRandom','kotlin.random.Random'],Rnd);const RND=new Rnd();RND.$init();
 def('java.util.UUID',class extends JObject{static randomUUID(){const u=new(LIB['Ljava/util/UUID;'])();u.s=crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>(c=='x'?Math.random()*16|0:(Math.random()*4|8)).toString(16));return u}static fromString(s){const u=new(LIB['Ljava/util/UUID;'])();u.s=s;return u}static nameUUIDFromBytes(b){return this.randomUUID()}toString(){return this.s}equals(o){return o&&o.s==this.s}hashCode(){return Str.hashCode(this.s)}});
+const ADD=(a,b)=>typeof a=='bigint'||typeof b=='bigint'?LN(LB(a)+LB(b)):a+b;
 class Atom extends JObject{$init(v){this.v=v===undefined?0:v}get(){return this.v}set(v){this.v=v}lazySet(v){this.v=v}getAndSet(v){const o=this.v;this.v=v;return o}compareAndSet(e,v){if(this.v===e||jeq(this.v,e)){this.v=v;return true}return false}weakCompareAndSet(e,v){return this.compareAndSet(e,v)}
- incrementAndGet(){return++this.v}decrementAndGet(){return--this.v}getAndIncrement(){return this.v++}getAndDecrement(){return this.v--}addAndGet(d){return this.v+=d}getAndAdd(d){const o=this.v;this.v+=d;return o}intValue(){return this.v|0}longValue(){return this.v}toString(){return txt(this.v)}
+ incrementAndGet(){return++this.v}decrementAndGet(){return--this.v}getAndIncrement(){return this.v++}getAndDecrement(){return this.v--}addAndGet(d){return this.v=ADD(this.v,d)}getAndAdd(d){const o=this.v;this.v=ADD(o,d);return o}intValue(){return this.v|0}longValue(){return this.v}toString(){return txt(this.v)}
  updateAndGet(f){this.v=vm.call(f,'apply',[this.v])??vm.call(f,'applyAsInt',[this.v]);return this.v}getAndUpdate(f){const o=this.v;this.updateAndGet(f);return o}getPlain(){return this.v}}
 def(['java.util.concurrent.atomic.AtomicInteger','java.util.concurrent.atomic.AtomicLong','java.util.concurrent.atomic.AtomicReference','java.util.concurrent.atomic.AtomicBoolean'],Atom);
 LIB['Ljava/util/concurrent/atomic/AtomicBoolean;']=class extends Atom{$init(v){this.v=!!v}get(){return!!this.v}};

@@ -1011,17 +1011,19 @@ function inflate(id,root,attach,ctx){
  if(root&&attach){root.addView(v);return root.$J}
  return v.$J;
 }
+// AttributeSet מתוך מאפייני XML של אלמנט
+function mkAttrSet(xa,tag){return{$xml:xa,$cn:'Landroid/util/AttributeSet;',$ifs:['Landroid/util/AttributeSet;'],getAttributeValue:(ns,n)=>typeof ns=='number'?xa.str(Object.keys(xa.a)[ns]):xa.str(n),getAttributeIntValue:(ns,n,d)=>xa.int(n,d),getAttributeBooleanValue:(ns,n,d)=>xa.bool(n,d),getAttributeResourceValue:(ns,n,d)=>typeof ns=='number'?xa.ref(Object.keys(xa.a)[ns])||n:xa.ref(n)||d,getAttributeCount:()=>Object.keys(xa.a).length,getAttributeName:i=>Object.keys(xa.a)[i],getAttributeFloatValue:(ns,n,d)=>+xa.int(n,d),getAttributeUnsignedIntValue:(ns,n,d)=>xa.int(n,d),getAttributeListValue:()=>0,getAttributeNameResource:i=>{const t=xa.a[Object.keys(xa.a)[i]];return t&&t.rid||0},getAttributeNamespace:()=>'http://schemas.android.com/apk/res-auto',getIdAttributeResourceValue:d=>xa.ref('id')||d,getIdAttribute:()=>xa.str('id'),getClassAttribute:()=>xa.str('class'),getStyleAttribute:()=>0,getPositionDescription:()=>tag}}
 function build(x,parent,ctx){
  const tag=x.tag;
  if(tag=='include'){const lid=x.attrs.layout;if(!lid)return null;const v=RS.val(lid);const inc=v&&v.t==3?host.P.xml(v.s):null;if(!inc)return null;
   if(inc.tag=='merge'){for(const k of inc.kids){const c=build(k,parent,ctx);if(c)parent.addView(c)}return null}
   const c=build(inc,parent,ctx);const xa=new XAttrs(x);if(x.attrs.id)c.setId(x.attrs.id.d);if(x.attrs.layout_width||x.attrs.layout_height){const l=c.lp||new LP();if(!c.lp)l.$init(MATCH,WRAP);if(x.attrs.layout_width)l.width=xa.size('layout_width');if(x.attrs.layout_height)l.height=xa.size('layout_height');c.lp=l}if(x.attrs.visibility){c.setVisibility([0,4,8][RS.int(x.attrs.visibility,0)]??0)}return c}
  if(tag=='requestFocus'||tag=='tag')return null;
- if(tag=='fragment'||tag=='androidx.fragment.app.FragmentContainerView'&&x.attrs.name){const fv=new FrameLayoutL();fv.$init(ctx,{$xml:new XAttrs(x)});fv.lp=new LP();fv.lp.$init({$xml:new XAttrs(x)});const cn=RS.str(x.attrs.name||x.attrs.class);if(cn){setTimeout(()=>vm.safe(()=>host.addFragmentByName(cn,fv,ctx)),0)}return fv}
+ if(tag=='fragment'||tag=='androidx.fragment.app.FragmentContainerView'&&x.attrs.name){const fv=new FrameLayoutL();fv.$init(ctx,{$xml:new XAttrs(x)});fv.lp=new LP();fv.lp.$init({$xml:new XAttrs(x)});const cn=RS.str(x.attrs.name||x.attrs.class);if(cn){const fx=new XAttrs(x);setTimeout(()=>vm.safe(()=>host.addFragmentByName(cn,fv,ctx,mkAttrSet(fx,tag))),0)}return fv}
  const xa=new XAttrs(x),info=viewClassFor(tag,x);
  let v;
  if(info.app){const o=vm.mk(info.app);v=o.$b;if(!v){vm.report('רכיב תצוגה של האפליקציה ללא בסיס: '+tag);v=new View()}
-  const attrs={$xml:xa,$cn:'Landroid/util/AttributeSet;',getAttributeValue:(ns,n)=>xa.str(n),getAttributeIntValue:(ns,n,d)=>xa.int(n,d),getAttributeBooleanValue:(ns,n,d)=>xa.bool(n,d),getAttributeResourceValue:(ns,n,d)=>xa.ref(n)||d,getAttributeCount:()=>Object.keys(xa.a).length,getAttributeName:i=>Object.keys(xa.a)[i],getAttributeFloatValue:(ns,n,d)=>+xa.int(n,d),getIdAttributeResourceValue:d=>xa.ref('id')||d,getStyleAttribute:()=>0,getPositionDescription:()=>tag};
+  const attrs=mkAttrSet(xa,tag);
   try{const m=vm.findByName(o.$c,'<init>',2)||vm.findByName(o.$c,'<init>',3)||vm.findByName(o.$c,'<init>',1);if(m){const args=m.params.length==1?[ctx]:m.params.length==2?[ctx,attrs]:[ctx,attrs,0];vm.callM(m,[o,...args.map(a=>a&&a.$app?a.$app:a)])}else v.$init(ctx,attrs)}
   catch(e){if(e instanceof JT)throw e;throw e}
   if(!v.ctx)v.$init(ctx,attrs);
