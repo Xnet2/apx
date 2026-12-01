@@ -196,6 +196,10 @@ const host={
    if(!P.dex.length)throw new Error('אין בחבילה קוד (classes.dex)');
    if(!P.mainActivity)throw new Error('לא נמצא מסך ראשי (Activity) באפליקציה');
    await this.maybeSql();
+   // אפליקציות Jetpack Compose: עדיין לא נתמכות, עדיף להסביר מראש מאשר להציג קריסה סתומה
+   const compose=P.dex.some(d=>d.classNames().some(c=>c.startsWith('Landroidx/compose/ui/platform/')));
+   if(compose){box.remove();this.log('W','','האפליקציה בנויה ב-Jetpack Compose, שהמריץ עוד לא תומך בה.');
+    this.msg('האפליקציה בנויה ב-Jetpack Compose','זו שיטה חדשה של גוגל לבניית מסכים, והמריץ עוד לא תומך בה. סביר שהאפליקציה לא תציג כלום או תיעצר.','',['לנסות בכל זאת',()=>this.start()]);this.status('לא נתמך: Jetpack Compose');return}
    this.start();
   }catch(e){console.error(e);box.remove();this.msg('לא הצלחתי לפתוח את הקובץ',e.message||String(e));this.status('')}
  },
@@ -214,8 +218,14 @@ const host={
   $('#appArea').dir=this.rtl?'rtl':'ltr';
   this.status('האפליקציה רצה');
   // Application
-  try{const an=P.app&&P.attr(P.app,'name');if(an){const cls=P.full(an);if(vm.C[desc(cls)]){const o=vm.mk(desc(cls));_app=o.$b;vm.callInit(o);vm.call(o,'attachBaseContext',[o]);vm.call(o,'onCreate',[])}}}
+  // כמו באנדרואיד: Application נוצר, אחריו ה-ContentProviders (שם androidx.startup מאתחל ספריות), ואז Application.onCreate
+  let appObj=null;
+  try{const an=P.app&&P.attr(P.app,'name');if(an){const cls=P.full(an);if(vm.C[desc(cls)]){appObj=vm.mk(desc(cls));_app=appObj.$b;vm.callInit(appObj);vm.call(appObj,'attachBaseContext',[appObj])}}}
   catch(e){this.crash(e);}
+  for(const pr of P.providers){const d=desc(pr.name);if(!vm.C[d])continue;
+   try{const o=vm.mk(d);vm.callInit(o);vm.call(o,'attachInfo',[APP(),PM.getProviderInfo(pr.name)])}
+   catch(e){this.log('W','',('רכיב אתחול '+pr.name.split('.').pop()+' נכשל: '+(e instanceof JT?txt(e.o):e.message)))}}
+  if(appObj){try{vm.call(appObj,'onCreate',[])}catch(e){this.crash(e)}}
   const i=new IntentL();i.$init('android.intent.action.MAIN');i.addCategory('android.intent.category.LAUNCHER');i.cmp=activity||P.mainActivity;
   vm.safe(()=>AM.start(i,-1,null));
   if(!this.clock){this.clock=setInterval(()=>this.tickClock(),15000);this.tickClock()}
