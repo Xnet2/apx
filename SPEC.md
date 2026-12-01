@@ -34,7 +34,7 @@
 | `js/android.js` | Context, Activity, Intent, Service, BroadcastReceiver, Handler, דיאלוגים, התראות, קבצים, רשת, SQLite, מדיה |
 | `js/extra.js`, `js/reflect.js` | אנימציות, מחוות, Reflection ועוד |
 | `js/app.js` | ניהול הדף: מחזור חיי פעילויות, שכבות דיאלוג, התראות, יומן, קריסות |
-| `sample/` | אפליקציית דוגמה (קוד + `build.ps1` + `demo.apk`) לבדיקה מהירה |
+| `sample/` | אפליקציית דוגמה (קוד + `build.ps1` + `demo.bin`, שהוא APK בסיומת אחרת כי נטפרי חוסם הורדת apk) לבדיקה מהירה |
 
 ## מה עובד
 

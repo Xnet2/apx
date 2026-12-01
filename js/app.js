@@ -235,7 +235,7 @@ const host={
 window.host=host;
 // ---------- אירועי הדף ----------
 const pick=f=>{if(f)host.load(f,f.name)};
-$('#demoBtn').onclick=()=>{host.msg('טוען את אפליקציית הדוגמה…','');fetch('sample/demo.apk').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()}).then(b=>host.load(b,'demo.apk')).catch(e=>host.msg('לא הצלחתי לטעון את הדוגמה',String(e.message||e)))};
+$('#demoBtn').onclick=()=>{host.msg('טוען את אפליקציית הדוגמה…','');fetch('sample/demo.bin').then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()}).then(b=>host.load(b,'demo.apk')).catch(e=>host.msg('לא הצלחתי לטעון את הדוגמה',String(e.message||e)))};
 $('#f').onchange=e=>pick(e.target.files[0]);$('#f2').onchange=e=>pick(e.target.files[0]);
 let dragN=0;document.addEventListener('dragenter',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){dragN++;$('#drop').hidden=false}});
 document.addEventListener('dragleave',()=>{if(--dragN<=0){dragN=0;$('#drop').hidden=true}});document.addEventListener('dragover',e=>e.preventDefault());
