@@ -119,7 +119,7 @@ function nullConsts(m){
 function zeroKinds(m){
  const I=m.code.insns,n=I.length,regs=m.code.regs,ins=m.code.ins,tr=m.code.tr;
  if(n*regs>3e6)return null;
- const Z=1,IN=2,R=4,L32=o=>I[o]|(I[o+1]<<16),st=new Map(),work=[];
+ const FC=m.code.fc,Z=1,IN=2,R=4,L32=o=>I[o]|(I[o+1]<<16),st=new Map(),work=[];
  const init=new Uint8Array(regs);{let k=regs-ins;if(!m.static)init[k++]=R;for(const p of m.params){init[k++]=p[0]=='L'||p[0]=='['?R:IN;if(p=='J'||p=='D')init[k++]=IN}}
  const merge=(pc,s)=>{let o=st.get(pc);if(!o){st.set(pc,s.slice());work.push(pc);return}let ch=false;for(let i=0;i<regs;i++){const v=o[i]|s[i];if(v!=o[i]){o[i]=v;ch=true}}if(ch)work.push(pc)};
  merge(0,init);
@@ -131,6 +131,7 @@ function zeroKinds(m){
   const set=(r,v)=>{if(r<regs)s[r]=v};
   if(op==0x01||op==0x04||op==0x07)set(A,s[B]);else if(op==0x02||op==0x05||op==0x08)set(AA,s[I[pc+1]]);else if(op==0x03||op==0x06||op==0x09)set(I[pc+1],s[I[pc+2]]);
   else if(op==0x0a||op==0x0b)set(AA,IN);else if(op==0x0c||op==0x0d)set(AA,R);
+  else if(op>=0x12&&op<=0x15&&FC&&FC[pc]==3)set(op==0x12?A:AA,R);
   else if(op==0x12)set(A,(B<<28>>28)==0?Z:IN);else if(op==0x13)set(AA,S16(I[pc+1])==0?Z:IN);else if(op==0x14)set(AA,L32(pc+1)==0?Z:IN);else if(op==0x15)set(AA,I[pc+1]==0?Z:IN);
   else if(op>=0x16&&op<=0x19){set(AA,IN);set(AA+1,IN)}
   else if(op==0x1a||op==0x1b||op==0x1c||op==0x22)set(AA,R);else if(op==0x1f)set(AA,R);else if(op==0x20||op==0x21)set(A,IN);else if(op==0x23)set(A,R);
@@ -247,6 +248,7 @@ class VM{
  // הפעלה בטוחה מתוך אירוע של הממשק: חריגות מוצגות כקריסה
  safe(f){try{return f()}catch(e){this.host.crash(e)}finally{this.host.afterEvent&&this.host.afterEvent()}}
  pushFrame(th,m,args){
+  if(!m.cf&&!m.code){const nm=String(m.cls&&m.cls.name||m.cls||'').replace(/^L|;$/g,'').split('/').join('.')+'.'+m.name;this.report('native: '+nm);if(this.nativeLibs&&this.nativeLibs.length)host.log('W','apx','פונקציית native '+nm+' (מתוך '+this.nativeLibs.join(', ')+') לא זמינה בדפדפן');this.thr('Ljava/lang/UnsatisfiedLinkError;','No implementation found for '+nm+' (native code)')}
   if(!m.code)m.code=m.d.code(m.cf);
   const c=m.code;if(c.fc===undefined){c.fc=floatConsts(m);nullConsts(m)}if(c.zk===undefined)c.zk=zeroKinds(m);
   const r=new Array(c.regs).fill(0);let k=c.regs-c.ins,ai=0;
@@ -259,7 +261,7 @@ class VM{
   const th=new JThread(name||'Thread-'+(++this.ids));th.fn=fn;this.threads.add(th);
   const step=()=>{
    if(th.dead||this.stopped)return;
-   if(!th.frames.length&&th.fn){const f=th.fn;th.fn=null;const prev=this.cur;this.cur=th;try{const r=f(th);if(r===false){th.dead=true;this.threads.delete(th);return}}catch(e){this.cur=prev;th.dead=true;this.threads.delete(th);this.host.crash(e,th);return}this.cur=prev}
+   if(!th.frames.length&&th.fn){const f=th.fn;th.fn=null;const prev=this.cur;this.cur=th;try{const r=f(th);if(r===false){this.cur=prev;th.dead=true;this.threads.delete(th);return}}catch(e){this.cur=prev;th.dead=true;this.threads.delete(th);this.host.crash(e,th);return}this.cur=prev}
    if(!th.frames.length){th.dead=true;this.threads.delete(th);return}
    const prev=this.cur;this.cur=th;let st;
    try{st=this.exec(th,3e5)}catch(e){th.dead=true;this.threads.delete(th);this.cur=prev;this.host.crash(e,th);return}

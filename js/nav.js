@@ -47,8 +47,13 @@ ActivityL.prototype.getSavedStateRegistry=function(){return this.ssr||(this.ssr=
 FragmentL.prototype.getSavedStateRegistry=function(){return this.ssr||(this.ssr=mkSSR())};
 def('androidx.savedstate.SavedStateRegistry',{DEFAULT:mkSSR});
 FragmentL.prototype.getDefaultViewModelProviderFactory=function(){return{$builtin:true}};
-FragmentL.prototype.getDefaultViewModelCreationExtras=function(){return null};
-ActivityL.prototype.getDefaultViewModelCreationExtras=function(){return null};
+// CreationExtras אמיתי (MutableCreationExtras מתוך ה-APK) עם המפתחות ש-SavedStateHandle ו-AndroidViewModel צריכים
+function mkExtras(owner){const ME='Landroidx/lifecycle/viewmodel/MutableCreationExtras;';if(!vm.cls(ME))return{$cn:'Landroidx/lifecycle/viewmodel/CreationExtras;',get:()=>null};const ex=vm.mk(ME);vm.callInit(ex);
+ const put=(cn,fld,v)=>{try{const c=vm.cls(cn);if(!c||v==null)return;vm.clinit(cn);const k=vm.S[cn]&&vm.S[cn][fld];if(k!=null)vm.call(ex,'set',[k,v])}catch(e){}};
+ const J=owner&&(owner.$J||owner);put('Landroidx/lifecycle/SavedStateHandleSupport;','SAVED_STATE_REGISTRY_OWNER_KEY',J);put('Landroidx/lifecycle/SavedStateHandleSupport;','VIEW_MODEL_STORE_OWNER_KEY',J);
+ if(owner&&owner.args)put('Landroidx/lifecycle/SavedStateHandleSupport;','DEFAULT_ARGS_KEY',owner.args);return ex}
+FragmentL.prototype.getDefaultViewModelCreationExtras=function(){return mkExtras(this)};
+ActivityL.prototype.getDefaultViewModelCreationExtras=function(){return mkExtras(this)};
 ResourcesL.prototype.obtainAttributes=function(set,attrs){return THEME.obtainStyledAttributes(set,attrs)};ResourcesL.prototype.obtainTypedArray=ResourcesL.prototype.obtainTypedArray;
 TypedArr.prototype.getValue=function(i,tv){const t=this.v[i];if(!t)return false;const r=RS.val(t)||t;tv.type=r.t=='bag'?1:r.t;tv.data=r.d|0;tv.resourceId=t.t==1?t.d:0;tv.string=r.t==3?r.s:null;return true};
 TypedArr.prototype.peekValue=function(i){const tv=new(LIB['Landroid/util/TypedValue;'])();tv.$init();return this.getValue(i,tv)?tv:null};

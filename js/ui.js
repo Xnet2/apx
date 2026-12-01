@@ -113,7 +113,10 @@ def('android.graphics.drawable.RippleDrawable',class extends LayerDrawableL{$ini
 def('android.graphics.drawable.InsetDrawable',class extends LayerDrawableL{$init(d){super.$init(d?[d]:[])}});
 def('android.graphics.drawable.StateListDrawable',class extends LayerDrawableL{$init(){super.$init();this.st=[]}addState(s,d){this.st.push([s,d]);const def=this.st.find(x=>!x[0]||!x[0].length);this.l=[(def||this.st[0])[1]]}});
 def('android.graphics.drawable.AnimationDrawable',class extends LayerDrawableL{addFrame(d){this.l=[d]}start(){}stop(){}isRunning(){return false}setOneShot(){}});
+const WV_ASSET_OBS='(function(){var R=function(e){if(!e||!e.getAttribute)return;var s=e.getAttribute("src");if(s&&!/^(https?:|data:|blob:|#|javascript:|about:)/.test(s)){var u=parent.__apxAsset(BID,s);if(u)e.setAttribute("src",u)}};new MutationObserver(function(ms){ms.forEach(function(m){if(m.type=="attributes")R(m.target);else m.addedNodes.forEach(function(n){if(n.nodeType==1){R(n);if(n.querySelectorAll)n.querySelectorAll("[src]").forEach(R)}})})}).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:["src"]})})();';
+window.__apxAsset=(bid,s)=>{const w=window.__apxWV&&window.__apxWV[bid];return w&&w.res?w.res(s):null};
 // המרת VectorDrawable ל-SVG
+let VCLIP=0;
 function vectorSvg(x,tint){
  const A=x.attrs,W=RS.dim(A.width)||24,H=RS.dim(A.height)||24,vw=RS.int(A.viewportWidth,W)||W,vh=RS.int(A.viewportHeight,H)||H;
  const tc=A.tint?RS.color(A.tint):null;
@@ -127,7 +130,7 @@ function vectorSvg(x,tint){
    if(a.translateX||a.translateY)tr.push('translate('+RS.int(a.translateX,0)+' '+RS.int(a.translateY,0)+')');
    if(a.rotation)tr.push('rotate('+RS.int(a.rotation,0)+' '+px_+' '+py+')');
    if(a.scaleX||a.scaleY)tr.push('translate('+px_+' '+py+') scale('+RS.int(a.scaleX,1)+' '+RS.int(a.scaleY,1)+') translate('+(-px_)+' '+(-py)+')');
-   return'<g'+(tr.length?' transform="'+tr.join(' ')+'"':'')+'>'+e.kids.map(walk).join('')+'</g>'}
+   const cps=e.kids.filter(k=>k.tag=='clip-path'&&RS.str(k.attrs.pathData));let inner=e.kids.map(walk).join('');if(cps.length){const id='vc'+(++VCLIP);inner='<clipPath id="'+id+'">'+cps.map(k=>'<path d="'+esc(RS.str(k.attrs.pathData))+'"'+(k.attrs.fillType&&RS.int(k.attrs.fillType)==1||RS.str(k.attrs.fillType)=='evenOdd'?' clip-rule="evenodd"':'')+'/>').join('')+'</clipPath><g clip-path="url(#'+id+')">'+inner+'</g>'}return'<g'+(tr.length?' transform="'+tr.join(' ')+'"':'')+'>'+inner+'</g>'}
   if(e.tag=='clip-path'){return''}
   return e.kids.map(walk).join('');
  };
@@ -446,15 +449,18 @@ class ViewGroup extends View{
   const lpOf=v=>v.lp||{rules:{},width:WRAP,height:WRAP,leftMargin:0,rightMargin:0,topMargin:0,bottomMargin:0};
   const mL=lp=>lp.startMargin!=null||lp.endMargin!=null?(rtl?lp.endMargin??lp.rightMargin:lp.startMargin??lp.leftMargin):lp.leftMargin,mR=lp=>lp.startMargin!=null||lp.endMargin!=null?(rtl?lp.startMargin??lp.leftMargin:lp.endMargin??lp.rightMargin):lp.rightMargin;
   // גובה כולל ידוע? (MATCH_PARENT או קבוע)
-  const fixedH=this.lp&&this.lp.height!=WRAP||!this.parent;let Hc=el.clientHeight-pt-pb;
+  let Hc=el.clientHeight-pt-pb;
+  // MATCH_PARENT בתוך הורה בלי גובה (למשל חלון דיאלוג) מתנהג כמו WRAP_CONTENT
+  if(this.lp&&this.lp.height==MATCH&&Hc<=0.5&&el.parentElement&&el.parentElement.classList.contains('dlgbox'))this.matchAsWrap=true;
+  const fixedH=(this.lp&&this.lp.height!=WRAP||!this.parent)&&!this.matchAsWrap;
   // מידות ילדים
-  for(const v of kids){const lp=lpOf(v),s=v.el.style;s.position='absolute';s.margin='0';if(lp.width==MATCH)s.width=px(W-mL(lp)-mR(lp));else if(lp.width>0)s.width=px(lp.width);else if(lp.width==WRAP||lp.width==0)s.width='';if(lp.height>0)s.height=px(lp.height);else if(lp.height==WRAP||lp.height==0)s.height=''}
+  for(const v of kids){const lp=lpOf(v),s=v.el.style;s.position='absolute';s.margin='0';if(lp.width==MATCH)s.width=px(W-mL(lp)-mR(lp));else if(lp.width>0)s.width=px(lp.width);else if(lp.width==WRAP||lp.width==0)s.width='';if(lp.height>0)s.height=px(lp.height);else if(lp.height==0||(lp.height==WRAP&&v.kind!='cons'&&v.kind!='rel'))s.height=''}
   const R=(v)=>pos.get(v);
   const anchor=(ref,side,axis,me)=>{ // מחזיר קואורדינטה
    if(ref===0||ref===true||ref=='parent')return side=='a'?0:(axis=='x'?W:Hc);
    const t=byId.get(ref);if(!t||t===me)return null;if(t.vis==8){return null}const p=R(t);if(!p)return undefined;
    return axis=='x'?(side=='a'?p.x:p.x+p.w):(side=='a'?p.y:p.y+p.h)};
-  for(let pass=0;pass<4;pass++){
+  let mn=0;for(let pass=0;pass<Math.min(12,Math.max(4,kids.length+1));pass++){
    for(const v of kids){
     const lp=lpOf(v),r=lp.rules,el2=v.el;let w=el2.offsetWidth,h=el2.offsetHeight;
     // ---- אופקי ----
@@ -507,9 +513,9 @@ class ViewGroup extends View{
     else if(c!=null)y=c+lp.topMargin;else if(d!=null)y=d-lp.bottomMargin-h;else y=lp.topMargin;
     pos.set(v,{x,y,w,h});
    }
-   if(!fixedH){let mb=0;for(const v of kids){const p=R(v);if(p)mb=Math.max(mb,p.y+p.h+lpOf(v).bottomMargin)}if(Math.abs(mb-Hc)>0.5){Hc=mb;el.style.height=px(Hc+pt+pb)}}
+   if(!fixedH){let mb=0;mn=0;for(const v of kids){const p=R(v);if(p)mn=Math.min(mn,p.y-lpOf(v).topMargin)}for(const v of kids){const p=R(v);if(p)mb=Math.max(mb,p.y+p.h+lpOf(v).bottomMargin-mn)}if(Math.abs(mb-Hc)>0.5){Hc=mb;el.style.height=px(Hc+pt+pb)}}
   }
-  for(const v of kids){const p=R(v);if(!p)continue;v.el.style.left=px(pl+p.x);v.el.style.top=px(pt+p.y)}
+  for(const v of kids){const p=R(v);if(!p)continue;v.el.style.left=px(pl+p.x);v.el.style.top=px(pt+p.y-mn)}
  }
  tick(){super.tick();this.solve()}
  dispatchSetPressed(){}childDrawableStateChanged(){}
@@ -595,6 +601,7 @@ class TextViewL extends View{
   if(x.has('textIsSelectable')&&x.bool('textIsSelectable'))this.el.style.userSelect='text';
   if(x.has('maxWidth'))this.el.style.maxWidth=px(x.dim('maxWidth'));if(x.has('minEms')){}if(x.has('ems')){this.el.style.width=(x.int('ems',0)*0.6)+'em'}
   if(x.has('includeFontPadding')){}
+  if(x.has('height')){const h=x.dim('height');if(h>0)this.setHeight(h)}if(x.has('width')){const w=x.dim('width');if(w>0)this.el.style.minWidth=px(w)}
  }
  setText(t,a){if(typeof t=='number'&&!(t instanceof Object))t=RS.strId(t)??'';if(t!=null&&typeof t=='object'){if(Array.isArray(t)&&t.$t=='C')t=valueCtor('Ljava/lang/String;',{proto:{sig:'([C'}},[t,a,arguments[2]]);else if(t.$spanned)return this.setSpanned(t);else t=txt(t)}const old=this.text;this.text=t==null?'':String(t);this.render();if(old!==this.text)this.fireWatch(old)}
  setSpanned(sp){this.text=sp.toString();this.t.innerHTML='';this.t.append(sp.toDom());this.el.classList.toggle('empty',!this.text)}
@@ -607,7 +614,7 @@ class TextViewL extends View{
  setTypeface(tf,st){const t=tf||{};const sty=st??t.style??0;this.t.style.fontWeight=sty&1||t.bold?'bold':t.w?t.w:'';this.t.style.fontStyle=sty&2?'italic':'';this.t.style.fontFamily=t.fam||'';this.tf_=tf}getTypeface(){return this.tf_||TYPEFACE.DEFAULT}
  setGravity(g){this.grav=g;const h=hg(g),v=vg(g),s=this.el.style;s.justifyContent=v&&v!='stretch'?v:'';this.t.style.textAlign=h=='center'?'center':h=='flex-end'?'end':h=='flex-start'?'start':'';s.alignItems=h&&h!='stretch'?h:''}getGravity(){return this.grav}
  setSingleLine(b=true){this.t.classList.toggle('one',!!b)}setMaxLines(n){this.t.style.webkitLineClamp=n>0&&n<1000?n:'';this.t.classList.toggle('clamp',n>0&&n<1000);if(n==1)this.t.classList.add('one')}setLines(n){this.setMaxLines(n);this.el.style.minHeight=n>0?(n*1.25)+'em':''}setMinLines(n){this.el.style.minHeight=(n*1.25)+'em'}getLineCount(){return Math.max(1,Math.round(this.t.offsetHeight/(this.size*1.25)))}getMaxLines(){return parseInt(this.t.style.webkitLineClamp)||-1}
- setEllipsize(e){this.t.classList.toggle('ell',!!e)}setAllCaps(b){this.t.style.textTransform=b?'uppercase':''}setLineSpacing(a,m){this.t.style.lineHeight=a?'calc('+(1.2*(m||1)).toFixed(2)+'em + '+px(a)+')':(1.2*(m||1)).toFixed(2)}setLetterSpacing(s){this.t.style.letterSpacing=s+'em'}setIncludeFontPadding(){}setShadowLayer(r,dx,dy,c){this.t.style.textShadow=px(dx)+' '+px(dy)+' '+px(r)+' '+colorCss(c)}setPaintFlags(f){this.t.style.textDecoration=f&8?'underline':f&16?'line-through':''}getPaintFlags(){return 0}setTextIsSelectable(b){this.el.style.userSelect=b?'text':''}setHorizontallyScrolling(){}setMarqueeRepeatLimit(){}setMaxEms(){}setMinEms(){}setEms(){}setMaxWidth(w){this.el.style.maxWidth=px(w)}setMinWidth(w){this.el.style.minWidth=px(w)}setMaxHeight(h){this.el.style.maxHeight=px(h)}setMinHeight(h){this.el.style.minHeight=px(h)}setWidth(w){this.el.style.width=px(w)}setHeight(h){this.el.style.height=px(h)}setAutoSizeTextTypeWithDefaults(){}setAutoSizeTextTypeUniformWithConfiguration(){}setBreakStrategy(){}setHyphenationFrequency(){}setJustificationMode(){}setFallbackLineSpacing(){}setLineHeight(h){this.t.style.lineHeight=px(h)}setElegantTextHeight(){}setFontFeatureSettings(){}setTextLocale(){}setTextScaleX(){}setCursorVisible(){}setLinksClickable(){}setMovementMethod(){}setHighlightColor(){}setLinkTextColor(){}setAutoLinkMask(){}setTransformationMethod(t){if(t&&t.$pw)this.setInputType&&this.setInputType(129)}setRawInputType(){}setImeOptions(){}setImeActionLabel(){}setPrivateImeOptions(){}setSelectAllOnFocus(){}setShowSoftInputOnFocus(){}setKeyListener(){}setFilters(f){this.filters=f}getFilters(){return this.filters||[]}setSpannableFactory(){}setEditableFactory(){}setTextAppearance(a,b){const id=b??a;const v=RS.val({t:1,d:id});if(v&&v.t=='bag'){const bag=RS.bagAll(id);for(const k in bag){const n=ATTR_ID[k];if(n=='textSize')this.setTextSize(0,RS.dim(bag[k]));if(n=='textColor'){const c=RS.colorInt(bag[k]);this.setTextColor(c)}if(n=='textStyle'){const s=RS.int(bag[k],0);this.t.style.fontWeight=s&1?'bold':''}}}}
+ setEllipsize(e){this.t.classList.toggle('ell',!!e)}setAllCaps(b){this.t.style.textTransform=b?'uppercase':''}setLineSpacing(a,m){this.t.style.lineHeight=a?'calc('+(1.2*(m||1)).toFixed(2)+'em + '+px(a)+')':(1.2*(m||1)).toFixed(2)}setLetterSpacing(s){this.t.style.letterSpacing=s+'em'}setIncludeFontPadding(){}setShadowLayer(r,dx,dy,c){this.t.style.textShadow=px(dx)+' '+px(dy)+' '+px(r)+' '+colorCss(c)}setPaintFlags(f){this.t.style.textDecoration=f&8?'underline':f&16?'line-through':''}getPaintFlags(){return 0}setTextIsSelectable(b){this.el.style.userSelect=b?'text':''}setHorizontallyScrolling(){}setMarqueeRepeatLimit(){}setMaxEms(){}setMinEms(){}setEms(){}setMaxWidth(w){this.el.style.maxWidth=px(w)}setMinWidth(w){this.el.style.minWidth=px(w)}setMaxHeight(h){this.el.style.maxHeight=px(h)}setMinHeight(h){this.el.style.minHeight=px(h)}setWidth(w){this.el.style.width=px(w)}setHeight(h){this.el.style.minHeight=this.el.style.maxHeight=px(h)}setAutoSizeTextTypeWithDefaults(){}setAutoSizeTextTypeUniformWithConfiguration(){}setBreakStrategy(){}setHyphenationFrequency(){}setJustificationMode(){}setFallbackLineSpacing(){}setLineHeight(h){this.t.style.lineHeight=px(h)}setElegantTextHeight(){}setFontFeatureSettings(){}setTextLocale(){}setTextScaleX(){}setCursorVisible(){}setLinksClickable(){}setMovementMethod(){}setHighlightColor(){}setLinkTextColor(){}setAutoLinkMask(){}setTransformationMethod(t){if(t&&t.$pw)this.setInputType&&this.setInputType(129)}setRawInputType(){}setImeOptions(){}setImeActionLabel(){}setPrivateImeOptions(){}setSelectAllOnFocus(){}setShowSoftInputOnFocus(){}setKeyListener(){}setFilters(f){this.filters=f}getFilters(){return this.filters||[]}setSpannableFactory(){}setEditableFactory(){}setTextAppearance(a,b){const id=b??a;const v=RS.val({t:1,d:id});if(v&&v.t=='bag'){const bag=RS.bagAll(id);for(const k in bag){const n=ATTR_ID[k];if(n=='textSize')this.setTextSize(0,RS.dim(bag[k]));if(n=='textColor'){const c=RS.colorInt(bag[k]);this.setTextColor(c)}if(n=='textStyle'){const s=RS.int(bag[k],0);this.t.style.fontWeight=s&1?'bold':''}}}}
  addTextChangedListener(w){this.watchers.push(w)}removeTextChangedListener(w){this.watchers=this.watchers.filter(x=>x!==w)}
  setOnEditorActionListener(l){this.editL=l}
  setCompoundDrawablesWithIntrinsicBounds(l,t,r,b){const g=x=>typeof x=='number'?(x?loadDrawable(x):null):x;this.cds=[g(l),g(t),g(r),g(b)];this.applyCds()}
@@ -773,10 +780,11 @@ class WebViewL extends View{
  loadAsset(p){const html=host.P.bytes('assets/'+p);if(!html){this.loadDataWithBaseURL(null,'<p style="font-family:sans-serif">לא נמצא: '+p+'</p>','text/html');return}
   const doc=new DOMParser().parseFromString(new TextDecoder().decode(html),'text/html');const dir=p.includes('/')?p.slice(0,p.lastIndexOf('/')+1):'';
   const res=s=>{if(!s||/^(https?:|data:|blob:|#|javascript:|mailto:)/.test(s))return null;let path=s.startsWith('file:///android_asset/')?s.slice(22):dir+s;path=path.split('?')[0].split('#')[0];const parts=[];for(const x of path.split('/')){if(x=='..')parts.pop();else if(x&&x!='.')parts.push(x)}path=parts.join('/');const b=host.P.bytes('assets/'+path);if(!b)return null;const t=/\.css$/.test(path)?'text/css':/\.js$/.test(path)?'text/javascript':/\.svg$/.test(path)?'image/svg+xml':/\.png$/.test(path)?'image/png':/\.jpe?g$/.test(path)?'image/jpeg':/\.html?$/.test(path)?'text/html':/\.woff2?$/.test(path)?'font/woff2':/\.json$/.test(path)?'application/json':'';return URL.createObjectURL(new Blob([b],{type:t}))};
+  this.res=res;
   for(const e of doc.querySelectorAll('[src],[href]')){for(const a of['src','href']){const v=e.getAttribute(a);if(v==null)continue;if(a=='href'&&e.tagName=='A'){continue}const u=res(v);if(u)e.setAttribute(a,u)}}
   this.loadDataWithBaseURL('file:///android_asset/'+p,'<!doctype html>'+doc.documentElement.outerHTML,'text/html','utf-8',null)}
  loadData(d,m,e){this.loadDataWithBaseURL(null,d,m,e,null)}
- loadDataWithBaseURL(b,d,m,e,h){d=txt(d);if(m&&!/html/.test(m)&&!/^\s*</.test(d))d='<pre>'+d.replace(/</g,'&lt;')+'</pre>';this.url_=b||'about:blank';const bridge='<script>'+Object.keys(this.js).map(n=>'window['+JSON.stringify(n)+']=parent.__apxBridge('+JSON.stringify(n)+','+(this.bid||(this.bid=++vm.ids))+');').join('')+'</script>';
+ loadDataWithBaseURL(b,d,m,e,h){d=txt(d);if(!b||!/^file:\/\/\/android_asset\//.test(b))this.res=null;if(m&&!/html/.test(m)&&!/^\s*</.test(d))d='<pre>'+d.replace(/</g,'&lt;')+'</pre>';this.url_=b||'about:blank';const bid=this.bid||(this.bid=++vm.ids);const bridge='<script>'+Object.keys(this.js).map(n=>'window['+JSON.stringify(n)+']=parent.__apxBridge('+JSON.stringify(n)+','+bid+');').join('')+(this.res&&/^file:\/\/\/android_asset\//.test(this.url_)?WV_ASSET_OBS.replace('BID',bid):'')+'</script>';
   window.__apxWV=window.__apxWV||{};window.__apxWV[this.bid||(this.bid=++vm.ids)]=this;
   this.fr.removeAttribute('src');this.fr.srcdoc=(d.includes('<head>')?d.replace('<head>','<head>'+bridge):bridge+d);this.cb('onPageStarted',[this.$J,this.url_,null]);this.fr.onload=()=>this.cb('onPageFinished',[this.$J,this.url_])}
  cb(n,a){if(this.client)vm.safe(()=>vm.call(this.client,n,a))}
@@ -927,10 +935,10 @@ class TabsL extends LinearLayoutL{
  setupWithViewPager(p){p=p.$b||p;this.pager=p;p.tabs=this;this.removeAllTabs();const a=p.adapter,n=p.count();for(let i=0;i<n;i++){const t=this.newTab();t.setText(a?vm.call(a,'getPageTitle',[i]):'');this.addTab(t)}}
  setTabMode(){}setTabGravity(){}setSelectedTabIndicatorColor(){}setTabTextColors(){}setTabIndicatorFullWidth(){}setSelectedTabIndicatorHeight(){}setTabRippleColor(){}setTabIconTint(){}setInlineLabel(){}setScrollPosition(){}
 }
-class TabL extends JObject{$init(){this.text='';this.icon=null}setText(t){this.text=typeof t=='number'?RS.strId(t):t==null?'':txt(t);if(this.b)this.b.querySelector('span').textContent=this.text;return this.$app||this}getText(){return this.text}setIcon(d){this.icon=typeof d=='number'?loadDrawable(d):d;if(this.b)this.drawIcon();return this}getIcon(){return this.icon}setTag(t){this.tag=t;return this}getTag(){return this.tag??null}setCustomView(v){this.cv=v&&(v.$b||v);if(this.b&&this.cv){this.b.innerHTML='';this.b.append(this.cv.el)}return this}getCustomView(){return this.cv?this.cv.$J:null}getPosition(){return this.pos}select(){this.parent_&&this.parent_.selectTab(this)}isSelected(){return this.parent_&&this.parent_.sel==this.pos}setContentDescription(){return this}getOrCreateBadge(){return new Stub('Lcom/google/android/material/badge/BadgeDrawable;')}removeBadge(){}setId(i){this.id=i;return this}getId(){return this.id||-1}
- btn(){const b=this.b=document.createElement('div');b.className='tab';const s=document.createElement('span');s.textContent=this.text;b.append(s);if(this.cv)b.append(this.cv.el);this.drawIcon();b.onclick=e=>{e.stopPropagation();vm.safe(()=>this.parent_.selectTab(this))};return b}
+class TabL extends JObject{$init(){this.text='';this.icon=null}get view(){if(!this._v){const v=new View();if(this.b){v.el=this.b}v.$tab=this;this._v=v}return this._v}set view(x){}setText(t){this.text=typeof t=='number'?RS.strId(t):t==null?'':txt(t);if(this.b)this.b.querySelector('span').textContent=this.text;return this.$app||this}getText(){return this.text}setIcon(d){this.icon=typeof d=='number'?loadDrawable(d):d;if(this.b)this.drawIcon();return this}getIcon(){return this.icon}setTag(t){this.tag=t;return this}getTag(){return this.tag??null}setCustomView(v){this.cv=v&&(v.$b||v);if(this.b&&this.cv){this.b.innerHTML='';this.b.append(this.cv.el)}return this}getCustomView(){return this.cv?this.cv.$J:null}getPosition(){return this.pos}select(){this.parent_&&this.parent_.selectTab(this)}isSelected(){return this.parent_&&this.parent_.sel==this.pos}setContentDescription(){return this}getOrCreateBadge(){return new Stub('Lcom/google/android/material/badge/BadgeDrawable;')}removeBadge(){}setId(i){this.id=i;return this}getId(){return this.id||-1}
+ btn(){const b=this.b=this._v?this._v.el:document.createElement('div');b.innerHTML='';b.className='tab';const s=document.createElement('span');s.textContent=this.text;b.append(s);if(this.cv)b.append(this.cv.el);this.drawIcon();b.onclick=e=>{e.stopPropagation();vm.safe(()=>this.parent_.selectTab(this))};return b}
  drawIcon(){if(!this.icon||!this.b)return;let i=this.b.querySelector('img');if(!i){i=document.createElement('img');this.b.prepend(i)}const u=this.icon.url();if(u)i.src=u}}
-def(['com.google.android.material.tabs.TabLayout'],TabsL);def('com.google.android.material.tabs.TabLayout$Tab',TabL);Object.assign(TabsL,{MODE_FIXED:1,MODE_SCROLLABLE:0,GRAVITY_FILL:0,GRAVITY_CENTER:1});
+def(['com.google.android.material.tabs.TabLayout'],TabsL);def('com.google.android.material.tabs.TabLayout$Tab',TabL);def('com.google.android.material.tabs.TabLayout$TabView',View);Object.assign(TabsL,{MODE_FIXED:1,MODE_SCROLLABLE:0,GRAVITY_FILL:0,GRAVITY_CENTER:1});
 def('com.google.android.material.tabs.TabLayoutMediator',class extends JObject{$init(t,p,cb){this.t=t.$b||t;this.p=p.$b||p;this.cb=cb}attach(){const t=this.t,p=this.p;p.tabs=t;t.pager=p;t.removeAllTabs();const n=p.count();for(let i=0;i<n;i++){const tab=t.newTab();vm.call(this.cb,'onConfigureTab',[tab,i]);t.addTab(tab)}}detach(){}});
 class BottomNavL extends LinearLayoutL{
  constructor(){super();this.el.classList.add('bnav');this.menu=new MenuL();this.menu.onChange=()=>this.draw();this.selId=0}
@@ -992,7 +1000,7 @@ function viewClassFor(tag,el){
  if(typeof LIB[d]=='function'&&LIB[d].prototype instanceof View||LIB[d]===View)return{lib:LIB[d]};
  // מחלקה לא מוכרת: ניחוש לפי השם
  const n=tag.split('.').pop();
- const guess=/RecyclerView/.test(n)?RecyclerL:/ImageButton/.test(n)?ImageButtonL:/(Image|Avatar|Icon)View|Image$/.test(n)?ImageViewL:/EditText|TextField|Input/.test(n)?EditTextL:/Switch|Toggle/.test(n)?SwitchL:/CheckBox/.test(n)?CompoundL:/Radio/.test(n)?RadioL:/Button|Fab$/.test(n)?ButtonL:/TextView|Label|Text$/.test(n)?TextViewL:/ScrollView/.test(n)?ScrollViewL:/Linear|Toolbar|Bar$/.test(n)?LinearLayoutL:/Constraint/.test(n)?ConstraintLayoutL:/Relative/.test(n)?RelativeLayoutL:/Pager/.test(n)?PagerL:/Card/.test(n)?CardL:/Progress/.test(n)?ProgressL:/Seek|Slider/.test(n)?SeekL:/Layout|Group|View$|Container/.test(n)&&el.kids.length?FrameLayoutL:el.kids.length?FrameLayoutL:View;
+ const guess=/RecyclerView/.test(n)?RecyclerL:/ImageButton/.test(n)?ImageButtonL:/(Image|Avatar|Icon)View|Image$/.test(n)?ImageViewL:/EditText|TextField|Input/.test(n)?EditTextL:/Switch|Toggle/.test(n)?SwitchL:/CheckBox/.test(n)?CompoundL:/Radio/.test(n)?RadioL:/Button|Fab$/.test(n)?ButtonL:/TextView|Label|Text$/.test(n)?TextViewL:/ScrollView/.test(n)?ScrollViewL:/Linear|Toolbar|Bar$/.test(n)?LinearLayoutL:/Constraint/.test(n)?ConstraintLayoutL:/Relative/.test(n)?RelativeLayoutL:/Pager/.test(n)?PagerL:/Card/.test(n)?CardL:/Progress/.test(n)?ProgressL:/Seek|Slider/.test(n)?SeekL:/Layout$|Group$|Container|Frame/.test(n)?FrameLayoutL:el.kids.length?FrameLayoutL:View;
  if(!/^(androidx|com\.google\.android\.material)\./.test(tag))vm.report('רכיב תצוגה: '+tag);
  return{lib:guess,guess:true};
 }
