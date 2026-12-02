@@ -1194,7 +1194,7 @@ class Bitmap extends JObject{
   if(a&&a.$bmp){const src=a;if(typeof b!='number')return src.copy();const w=d,h=e,out=Bitmap.create(w,h);const ctx=out.cv.getContext('2d');if(f&&f.m){ctx.save();ctx.translate(w/2,h/2);ctx.transform(...f.m.slice(0,4),0,0);ctx.translate(-w/2,-h/2)}const draw=()=>{ctx.drawImage(src.src(),b*src.sx,c*src.sy,w*src.sx,h*src.sy,0,0,w,h);out.onChange&&out.onChange()};if(src.ready())draw();else src.whenReady(draw);if(f&&f.m)ctx.restore();return out}
   if(Array.isArray(a)){const w=typeof b=='number'&&typeof c=='number'&&typeof d!='number'?b:d,h=typeof b=='number'&&typeof c=='number'&&typeof d!='number'?c:e;const out=Bitmap.create(w,h);out.setPixels(a,0,w,0,0,w,h);return out}
   if(typeof a=='number')return Bitmap.create(a,b);
-  if(a&&a.getDisplayMetrics)return Bitmap.create(b,c);
+  if((a==null||a.getDisplayMetrics||a.$cn=='Landroid/util/DisplayMetrics;')&&typeof b=='number')return Bitmap.create(b,c);
   return Bitmap.create(1,1)}
  static createScaledBitmap(s,w,h){const o=Bitmap.create(w,h);const draw=()=>{o.cv.getContext('2d').drawImage(s.src(),0,0,w,h);o.onChange&&o.onChange()};if(s.ready())draw();else s.whenReady(draw);return o}
 }

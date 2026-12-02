@@ -198,10 +198,9 @@ const host={
    if(!P.dex.length)throw new Error('אין בחבילה קוד (classes.dex)');
    if(!P.mainActivity)throw new Error('לא נמצא מסך ראשי (Activity) באפליקציה');
    await this.maybeSql();
-   // אפליקציות Jetpack Compose: עדיין לא נתמכות, עדיף להסביר מראש מאשר להציג קריסה סתומה
+   // אפליקציות Jetpack Compose: נתמכות (ציור דרך שכבות, טקסט, מגע והקלדה). הפתיחה הראשונה איטית יותר
    const compose=P.dex.some(d=>d.classNames().some(c=>c.startsWith('Landroidx/compose/ui/platform/')));
-   if(compose){box.remove();this.log('W','','האפליקציה בנויה ב-Jetpack Compose, שהמריץ עוד לא תומך בה.');
-    this.msg('האפליקציה בנויה ב-Jetpack Compose','זו שיטה חדשה של גוגל לבניית מסכים, והמריץ עוד לא תומך בה. סביר שהאפליקציה לא תציג כלום או תיעצר.','',['לנסות בכל זאת',()=>this.start()]);this.status('לא נתמך: Jetpack Compose');return}
+   if(compose)this.log('I','','האפליקציה בנויה ב-Jetpack Compose. הפתיחה הראשונה עשויה לקחת כמה שניות.');
    this.start();
   }catch(e){console.error(e);box.remove();this.msg('לא הצלחתי לפתוח את הקובץ',e.message||String(e));this.status('')}
  },
