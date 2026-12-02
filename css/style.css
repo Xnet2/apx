@@ -186,3 +186,6 @@ img.cd{flex-shrink:0;object-fit:contain}
 .camBar button{background:none;border:0;color:#fff;font-size:16px;font-family:var(--font);cursor:pointer;min-width:64px;height:44px}
 .camBar .shot{width:68px;height:68px;border-radius:50%;background:#fff;border:5px solid #9aa0a6;min-width:0}
 .camFile{background:none;border:0;color:#8ab4f8;font-family:var(--font);font-size:14px;padding:0 0 14px;cursor:pointer}
+
+.remoteRow{display:flex;gap:8px;margin-top:10px}.remoteRow input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit}
+#remoteCard details{margin-top:10px}#remoteCard summary{cursor:pointer;color:var(--ac)}.cmd{background:var(--bg);padding:8px;border-radius:8px;font-size:12px;white-space:pre-wrap;word-break:break-all;margin:6px 0}

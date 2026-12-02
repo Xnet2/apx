@@ -57,6 +57,16 @@
    <p>האפליקציה עצמה רצה כאן בדפדפן: הקוד שלה מבוצע צעד אחר צעד, והמסכים שלה מוצגים בתוך הטלפון שבצד. אפשר ללחוץ, להקליד, לגלול, לשמור הגדרות, לקבל התראות ולשמוע צלילים.</p>
    <p>מתאים בעיקר לאפליקציות פשוטות. אפשר לצלם תמונות ולהתחבר למכשירי בלוטות׳ חכמים (BLE, ב-Chrome או Edge). אפליקציות שצריכות את שירותי גוגל, בלוטות׳ רגיל (רמקולים, אוזניות) או מיקום לא ירוצו, או ירוצו רק בחלקן. פרטים ב<a href="https://github.com/Xnet2/apx/blob/main/SPEC.md" target="_blank" rel="noopener">אפיון</a>.</p>
   </div>
+  <div class="card" id="remoteCard">
+   <h3>אפליקציה לא רצה כאן? טלפון מרוחק</h3>
+   <p>אפליקציות כבדות (וויז, מפות, פלאטר, משחקים) רצות במלואן על טלפון אנדרואיד אמיתי בשרת שלכם, והמסך שלו מוצג כאן. שימו לב: האינטרנט של הטלפון המרוחק יוצא מהשרת, ולא דרך הסינון שבבית.</p>
+   <div class="remoteRow"><input id="remoteUrl" type="url" placeholder="כתובת הטלפון המרוחק" dir="ltr"><button class="big-btn" id="remoteGo">פתיחה</button></div>
+   <details><summary>איך מקימים שרת כזה</summary>
+    <p>שוכרים שרת לינוקס (אובונטו, 4 ג׳יגה זיכרון לפחות, עדיף מעבד ARM), נכנסים אליו ומריצים פקודה אחת:</p>
+    <pre class="cmd" dir="ltr">curl -fsSL https://raw.githubusercontent.com/Xnet2/apx/main/server/setup.sh | sudo bash -s -- הסיסמה-שלכם</pre>
+    <p>בסוף היא מדפיסה את הכתובת. מדביקים אותה כאן. שם המשתמש הוא user, והסיסמה היא זו שכתבתם.</p>
+   </details>
+  </div>
   <details class="card more" id="more">
    <summary>הגדרות נוספות</summary>
    <div class="tabs2" id="tabs2">
