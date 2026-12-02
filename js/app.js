@@ -267,3 +267,7 @@ if(navigator.getBattery)navigator.getBattery().then(b=>{const u=()=>{host.batter
 window.addEventListener('resize',()=>host.relayoutSoon());
 // טעינה מכתובת: ‎?apk=https://...
 (()=>{const u=new URLSearchParams(location.search).get('apk');if(!u)return;host.msg('מוריד את הקובץ…','');fetchApk(u).then(b=>host.load(b,u.split('/').pop())).catch(e=>host.msg('לא הצלחתי להוריד את הקובץ',e.message))})();
+
+// טלפון מרוחק: שומרים את הכתובת ופותחים בלשונית חדשה
+(()=>{const i=document.getElementById('remoteUrl'),b=document.getElementById('remoteGo');if(!i||!b)return;try{i.value=localStorage.getItem('apx:remote')||''}catch(e){}
+ b.onclick=()=>{let u=i.value.trim();if(!u){i.focus();return}if(!/^https?:/i.test(u))u='https://'+u;try{localStorage.setItem('apx:remote',u)}catch(e){}window.open(u,'_blank','noopener')}})();
