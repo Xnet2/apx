@@ -11,7 +11,7 @@ const toInt=x=>x!=x?0:x>=2147483647?2147483647:x<=-2147483648?-2147483648:Math.t
 const LB=x=>typeof x=="bigint"?x:BigInt(Math.trunc(Number(x)||0));
 const LN=x=>{x=BigInt.asIntN(64,x);return x>=-9007199254740991n&&x<=9007199254740991n?Number(x):x};
 // מחלקות שמקבלות long מדויק (BigInt); לכל השאר מועבר מספר רגיל
-const LONG_OK=/Long;|AtomicLong|FieldUpdater|Ljava\/lang\/(String|StringBuilder|StringBuffer);|PrintStream|Writer/;
+const LONG_OK=/Long;|AtomicLong|FieldUpdater|Ljava\/util\/Arrays;|Ljava\/lang\/(String|StringBuilder|StringBuffer);|PrintStream|Writer/;
 const LONGM={longValue:x=>x,intValue:x=>Number(BigInt.asIntN(32,x)),shortValue:x=>Number(BigInt.asIntN(16,x)),byteValue:x=>Number(BigInt.asIntN(8,x)),doubleValue:x=>Number(x),floatValue:x=>Math.fround(Number(x)),toString:x=>x.toString(),equals:(x,o)=>typeof o=='bigint'&&o==x,hashCode:x=>Number(BigInt.asIntN(32,x^(x>>32n))),compareTo:(a,b)=>a>b?1:a<b?-1:0,getClass:()=>JClass.of('Ljava/lang/Long;')};
 const toLong=x=>x!=x?0:x>=9223372036854775807?9223372036854775807n:x<=-9223372036854775808?-9223372036854775808n:LN(BigInt(Math.trunc(x)));
 const _cv=new DataView(new ArrayBuffer(8));
@@ -23,7 +23,9 @@ const U1=[x=>-x|0,x=>~x,x=>typeof x=="bigint"?LN(-x):-x,x=>LN(~LB(x)),x=>-x,x=>-
 class JT{constructor(o){this.o=o}}           // חריגת Java שנזרקת
 const PUSH={},YIELD={};
 // עזרי androidx דקים: אם ה-APK כולל אותם, הגרסה שלו רצה (R8 מכניס לתוכם גם קוד אחר של האפליקציה)
-const DEX_WINS=/^androidx\.(tracing\.|core\.os\.(TraceCompat|HandlerCompat|LocaleListCompat)|core\.app\.(NotificationManagerCompat|NotificationCompat|ActivityCompat|NotificationChannelCompat)|core\.content\.(ContextCompat|res\.ResourcesCompat|pm\.PackageInfoCompat)|core\.view\.(ViewCompat|WindowCompat)|core\.graphics\.(ColorUtils|drawable\.DrawableCompat)|core\.text\.HtmlCompat)/;
+// החלפת מתודה של ה-APK במימוש JS (למשל רשת של OkHttp דרך הדפדפן). מפתח: מחלקה->שם+חתימה
+const DEX_HOOKS=new Map();const hookOf=m=>{if(m.hk===undefined){const cn=(m.cls&&m.cls.name||m.cls)+'->'+m.name;m.hk=DEX_HOOKS.get(cn+m.sig)||DEX_HOOKS.get(cn)||null}return m.hk};
+const DEX_WINS=/^androidx\.(tracing\.|collection\.|lifecycle\.(ViewModel|ViewModelStore|ViewModelProvider|AndroidViewModel|ViewModelLazy|ViewModelKt|ViewModelProviders)($|\$)|core\.os\.(TraceCompat|HandlerCompat|LocaleListCompat)|core\.app\.(NotificationManagerCompat|NotificationCompat|ActivityCompat|NotificationChannelCompat)|core\.content\.(ContextCompat|res\.ResourcesCompat|pm\.PackageInfoCompat)|core\.view\.(ViewCompat|WindowCompat)|core\.graphics\.(ColorUtils|drawable\.DrawableCompat)|core\.text\.HtmlCompat)/;
 const TOSTR=new Set(['append','valueOf','print','println','insert','toString']);
 // גודל כל פקודה (ביחידות של 16 ביט)
 const ISZ=new Uint8Array(256).fill(1);
@@ -170,7 +172,7 @@ class VM{
   const m=c.m['<clinit>()V'];if(m)this.callM(m,[]);
  }
  // מחלקה מה-APK שמוסתרת על ידי מימוש שלנו: השדות והמתודות הסטטיות שחסרים במימוש נלקחים ממנה
- shInit(n){const c=this.SH[n];if(!c||c.shDone)return;c.shDone=1;if(!c.ready){c.ready=1;c.lazy()}const s=this.S['SH:'+n]={};c.sf.forEach((f,i)=>{let v=c.sv[i];if(v===undefined)v=DEF(f.type);else if(v&&v.$enum)v=null;else if(v&&v.$type)v=JClass.of(v.$type);s[f.name]=v});const m=c.m['<clinit>()V'];if(m){try{this.callM(m,[])}catch(e){}}}
+ shInit(n){const c=this.SH[n];if(!c||c.shDone)return;c.shDone=1;if(!c.ready){c.ready=1;c.lazy()}const s=this.S['SH:'+n]={};c.sf.forEach((f,i)=>{let v=c.sv[i];if(v===undefined)v=DEF(f.type);else if(v&&v.$enum)v=null;else if(v&&v.$type)v=JClass.of(v.$type);s[f.name]=v});const m=c.m['<clinit>()V'];if(m){const L=LIB[n],keep=[];if(L)for(const f of c.sf)if(f.name in L)keep.push([f.name,L[f.name]]);try{this.callM(m,[])}catch(e){}if(L)for(const[k,v]of keep){if(L[k]!==v)s[k]=L[k];L[k]=v}}}
  report(k){this.miss.set(k,(this.miss.get(k)||0)+1);if(this.miss.get(k)==1&&this.host.onMissing)this.host.onMissing(k)}
  thr(d,m){const L=LIB[d]||LIB['Ljava/lang/RuntimeException;'];const e=new L();e.$cn=e.$cn||d;e.$init(m);throw new JT(e)}
  // יצירת אובייקט של האפליקציה. אם הוא יורש ממחלקת מערכת – נוצר גם "בסיס" ממומש ($b)
@@ -218,7 +220,8 @@ class VM{
  inst(o,t){
   if(o==null)return false;if(t=='Ljava/lang/Object;')return true;
   if(typeof o=='bigint')return['Ljava/lang/Long;','Ljava/lang/Number;','Ljava/lang/Comparable;','Ljava/io/Serializable;'].includes(t);
-  if(typeof o=='number')return['Ljava/lang/Integer;','Ljava/lang/Number;','Ljava/lang/Long;','Ljava/lang/Double;','Ljava/lang/Float;','Ljava/lang/Comparable;','Ljava/lang/Short;','Ljava/lang/Byte;','Ljava/lang/Character;','Ljava/lang/Boolean;'].includes(t)&&(t!='Ljava/lang/Integer;'||Number.isInteger(o)||true);
+  if(typeof o=='boolean')return['Ljava/lang/Boolean;','Ljava/io/Serializable;','Ljava/lang/Comparable;'].includes(t);
+  if(typeof o=='number')return['Ljava/lang/Integer;','Ljava/io/Serializable;','Ljava/lang/Number;','Ljava/lang/Long;','Ljava/lang/Double;','Ljava/lang/Float;','Ljava/lang/Comparable;','Ljava/lang/Short;','Ljava/lang/Byte;','Ljava/lang/Character;','Ljava/lang/Boolean;'].includes(t)&&(t!='Ljava/lang/Integer;'||Number.isInteger(o)||true);
   if(typeof o=='string')return['Ljava/lang/String;','Ljava/lang/CharSequence;','Ljava/lang/Comparable;','Ljava/io/Serializable;'].includes(t);
   if(o.$c)return this.isa(o.$c.name,t);
   if(o.$stub)return o.$stub==t||!LIB[t];
@@ -229,6 +232,7 @@ class VM{
  // ---------- קריאות ----------
  // קריאה סינכרונית למתודה (מהממשק / ממחלקות המערכת אל קוד האפליקציה)
  callM(m,args){
+  {const hk=hookOf(m);if(hk)return hk(args,null)}
   const th=new JThread(this.cur?this.cur.name:'main');th.sync=true;
   this.pushFrame(th,m,args);
   const prev=this.cur;this.cur=th;
@@ -279,7 +283,7 @@ class VM{
  invoke(kind,mr,a,th){
   const key=mr.name+mr.proto.sig;let m;
   if(kind==4){ // static
-   if(this.C[mr.cls]){this.clinit(mr.cls);m=this.findM(this.cls(mr.cls),key);if(!m){const c=this.cls(mr.cls);for(let x=c;x&&!m;x=this.cls(x.sup))m=x.m[key]&&x.m[key].cf?x.m[key]:null}if(m){this.pushFrame(th,m,a);return PUSH}}
+   if(this.C[mr.cls]){this.clinit(mr.cls);m=this.findM(this.cls(mr.cls),key);if(!m){const c=this.cls(mr.cls);for(let x=c;x&&!m;x=this.cls(x.sup))m=x.m[key]&&x.m[key].cf?x.m[key]:null}if(m){const hk=hookOf(m);if(hk)return hk(a,th);this.pushFrame(th,m,a);return PUSH}}
    {const L=LIB[mr.cls];if(!(L&&typeof L[mr.name]=="function")){const sc=this.SH[mr.cls];if(sc){if(!sc.ready){sc.ready=1;sc.lazy()}const sm=sc.m[key];if(sm&&sm.cf){this.shInit(mr.cls);this.pushFrame(th,sm,a);return PUSH}}}}
    return this.libStatic(mr,a);
   }
@@ -288,7 +292,7 @@ class VM{
   if(o.$c){
    m=kind==2||kind==3?this.findM(this.cls(mr.cls),key):this.findM(o.$c,key);
    if(!m&&(kind==2||kind==3)&&this.C[mr.cls]&&!this.boundary.has(mr.cls)){/* מתודה בסיסית במחלקה של המערכת */}
-   if(m){this.pushFrame(th,m,a);return PUSH}
+   if(m){const hk=hookOf(m);if(hk)return hk(a,th);this.pushFrame(th,m,a);return PUSH}
    if(o.$b)return this.libCall(mr,o.$b,a);
    return this.objM(o,mr,a.slice(1));
   }
