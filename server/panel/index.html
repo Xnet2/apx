@@ -3,49 +3,97 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>טלפון מרוחק</title>
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#eef1f6;--fg:#1b1d21;--card:#fff;--bd:#d9dde5;--ac:#2563eb;--mut:#5f6673}
 @media(prefers-color-scheme:dark){:root{--bg:#121417;--fg:#e8eaed;--card:#1d2025;--bd:#30353d;--ac:#6d9cff;--mut:#9aa1ad}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 'Rubik','Heebo',system-ui,sans-serif}
-main{display:flex;gap:20px;padding:16px;flex-wrap:wrap;justify-content:center}
-.phone{width:min(380px,100%);aspect-ratio:1/2;background:#000;border-radius:28px;padding:10px;display:flex;flex-direction:column}
-.phone iframe{flex:1;border:0;border-radius:18px;background:#111;width:100%}
-.nav{display:flex;justify-content:space-around;padding:6px 0 0}.nav button{background:none;border:0;color:#fff;font-size:20px;cursor:pointer;padding:4px 18px}
-aside{width:min(420px,100%);display:flex;flex-direction:column;gap:14px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:16px}
-h1{font-size:20px;margin:0 0 4px}h3{margin:0 0 8px;font-size:17px}.mut{color:var(--mut);margin:4px 0}
-.big{background:var(--ac);color:#fff;padding:12px 22px;border-radius:12px;cursor:pointer;font:500 16px inherit;font-family:inherit;border:0;display:inline-block}
-ul{list-style:none;padding:0;margin:0}li{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--bd)}li span{flex:1;direction:ltr;text-align:right;font-size:13px;word-break:break-all}
-li button{background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:5px 12px;cursor:pointer;font-family:inherit}
-#st{min-height:1.5em}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:radial-gradient(circle at 30% 20%,#dfe7ff,transparent 60%),var(--bg);color:var(--fg);font:15px/1.5 'Rubik','Heebo',system-ui,sans-serif;overflow:hidden}
+@media(prefers-color-scheme:dark){body{background:radial-gradient(circle at 30% 20%,#1c2540,transparent 60%),var(--bg)}}
+main{height:100vh;display:flex;gap:28px;padding:16px;align-items:center;justify-content:center}
+/* הטלפון: בגובה המסך כולו, ברוחב יחסי של טלפון */
+.phone{height:calc(100vh - 32px);aspect-ratio:9/19.5;max-width:calc(100vw - 32px);background:#0b0b0d;border-radius:46px;padding:12px;display:flex;flex-direction:column;
+ box-shadow:0 0 0 2px #2a2c31,0 0 0 6px #111,0 30px 60px rgba(0,0,0,.35)}
+.screen{flex:1;border-radius:34px;overflow:hidden;position:relative;background:#000}
+.screen iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.home{position:absolute;inset:0;background:linear-gradient(160deg,#3b5bdb,#7048e8 55%,#c2255c);display:flex;flex-direction:column;padding:48px 18px 18px;color:#fff;transition:opacity .2s}
+.home.off{opacity:0;pointer-events:none}
+.clock{text-align:center;font-size:clamp(34px,6vh,56px);font-weight:300;line-height:1}
+.date{text-align:center;opacity:.85;margin:6px 0 28px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 8px;align-content:start;overflow:auto;flex:1}
+.app{background:none;border:0;color:#fff;font:inherit;font-size:12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;min-width:0}
+.app img,.app .ph{width:min(56px,14vw);aspect-ratio:1;border-radius:16px;background:#fff;object-fit:cover;box-shadow:0 4px 10px rgba(0,0,0,.25)}
+.app .ph{display:grid;place-items:center;color:#3b5bdb;font-size:24px;font-weight:700}
+.app span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.app:active img,.app:active .ph{transform:scale(.92)}
+.add .ph{background:rgba(255,255,255,.25);color:#fff;font-weight:400}
+.empty{grid-column:1/-1;text-align:center;opacity:.85;margin-top:20px}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:#fff;background:#000;font-size:15px}
+.loading[hidden]{display:none}
+/* כפתורי ניווט: חזרה משמאל, בית באמצע, אפליקציות פתוחות מימין */
+.nav{direction:ltr;display:flex;justify-content:space-around;padding:8px 0 2px}
+.nav button{background:none;border:0;color:#cfd3da;font-size:18px;cursor:pointer;padding:4px 22px;border-radius:12px}
+.nav button:hover{background:#222}
+aside{width:300px;display:flex;flex-direction:column;gap:14px;max-height:100%;overflow:auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+h1{font-size:20px;margin:0 0 4px}.mut{color:var(--mut);margin:4px 0;font-size:14px}
+.big{background:var(--ac);color:#fff;padding:12px 18px;border-radius:12px;cursor:pointer;font-weight:500;display:block;text-align:center}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#f59f00;margin-left:6px}.dot.on{background:#2f9e44}
+details summary{cursor:pointer;color:var(--ac)}
+ul{list-style:none;padding:0;margin:8px 0 0}
+li{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--bd);font-size:14px}
+li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li button{background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:3px 10px;cursor:pointer;font-family:inherit}
+@media(max-width:760px){aside{display:none}main{padding:8px}.phone{height:calc(100vh - 16px)}}
 </style>
 </head>
 <body>
 <main>
- <div class="phone"><iframe id="scr" title="מסך הטלפון" allow="clipboard-read; clipboard-write"></iframe>
-  <div class="nav"><button data-k="4" title="חזרה">◀</button><button data-k="3" title="מסך הבית">●</button><button data-k="187" title="אפליקציות פתוחות">■</button></div></div>
+ <div class="phone">
+  <div class="screen">
+   <iframe id="scr" title="מסך הטלפון" allow="clipboard-read; clipboard-write"></iframe>
+   <div class="home" id="home"><div class="clock" id="clock"></div><div class="date" id="date"></div><div class="grid" id="grid"></div></div>
+   <div class="loading" id="loading">הטלפון עולה…</div>
+  </div>
+  <div class="nav"><button data-k="4" title="חזרה">◀</button><button id="homeBtn" title="מסך הבית">●</button><button data-k="187" title="אפליקציות פתוחות">■</button></div>
+ </div>
  <aside>
-  <div class="card"><h1>טלפון מרוחק</h1><p class="mut">טלפון אנדרואיד אמיתי שרץ על השרת. כל אפליקציה רצה כאן במלואה.</p><p class="mut" id="st">בודק חיבור לטלפון…</p></div>
-  <div class="card"><h3>התקנת אפליקציה</h3><label class="big">בחירת קובץ APK<input id="f" type="file" accept=".apk" hidden></label><p class="mut">הקובץ נשלח לשרת ומותקן בטלפון.</p></div>
-  <div class="card"><h3>האפליקציות שלי</h3><ul id="apps"><li><span>טוען…</span></li></ul></div>
+  <div class="card"><h1>טלפון מרוחק</h1><p class="mut"><span class="dot" id="dot"></span><span id="st">בודק חיבור…</span></p></div>
+  <div class="card"><label class="big">התקנת אפליקציה<input id="f" type="file" accept=".apk" hidden></label><p class="mut">האפליקציה תופיע במסך הבית של הטלפון.</p></div>
+  <details class="card"><summary>הגדרות נוספות</summary><p class="mut">הסרת אפליקציות:</p><ul id="list"></ul></details>
  </aside>
 </main>
+<input id="f2" type="file" accept=".apk" hidden>
 <script>
-const B=location.pathname.replace(/\/[^/]*$/,'/');const st=document.getElementById('st');
+const $=s=>document.getElementById(s),B=location.pathname.replace(/\/[^/]*$/,'/');
 const api=(p,o)=>fetch(B+'api/'+p,o).then(r=>r.json());
-document.getElementById('scr').src='/#!action=stream&udid=127.0.0.1%3A5555&player=mse&ws='+encodeURIComponent((location.protocol=='https:'?'wss://':'ws://')+location.host+'/?action=proxy-adb&remote=tcp%3A8886&udid=127.0.0.1%3A5555');
-async function apps(){const r=await api('apps');const ul=document.getElementById('apps');ul.textContent='';
- if(!r.apps.length){ul.innerHTML='<li><span>עוד לא הותקנו אפליקציות</span></li>';return}
- for(const p of r.apps){const li=document.createElement('li');const s=document.createElement('span');s.textContent=p;
-  const o=document.createElement('button');o.textContent='פתיחה';o.onclick=()=>api('open?p='+encodeURIComponent(p));
-  const d=document.createElement('button');d.textContent='הסרה';d.onclick=async()=>{if(!confirm('להסיר את האפליקציה מהטלפון המרוחק?'))return;await api('remove?p='+encodeURIComponent(p),{method:'POST'});apps()};
-  li.append(s,o,d);ul.append(li)}}
-async function status(){try{const r=await api('status');st.textContent=r.ready?'הטלפון מחובר ומוכן':'הטלפון עולה, זה לוקח עד דקה…';if(r.ready)apps();else setTimeout(status,5000)}catch(e){st.textContent='אין חיבור לשרת';setTimeout(status,5000)}}
-document.getElementById('f').onchange=async e=>{const f=e.target.files[0];if(!f)return;st.textContent='מעלה ומתקין את '+f.name+'…';
- const r=await api('install',{method:'PUT',body:f});st.textContent=r.ok?'הותקן. אפשר לפתוח מהרשימה':'ההתקנה נכשלה: '+r.msg;e.target.value='';apps()};
-document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>api('key?k='+b.dataset.k));
-status();
+let apps=[];try{apps=JSON.parse(localStorage.getItem('apx:apps')||'[]')}catch(e){}
+$('scr').src='/#!action=stream&udid=127.0.0.1%3A5555&player=mse&ws='+encodeURIComponent((location.protocol=='https:'?'wss://':'ws://')+location.host+'/?action=proxy-adb&remote=tcp%3A8886&udid=127.0.0.1%3A5555');
+function tick(){const d=new Date();$('clock').textContent=d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});$('date').textContent=d.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'})}
+tick();setInterval(tick,10000);
+const showHome=v=>$('home').classList.toggle('off',!v);
+function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function draw(){const g=$('grid');g.textContent='';
+ if(!apps.length)g.append(el('div','empty','עוד לא הותקנו אפליקציות'));
+ for(const a of apps){const b=el('button','app');b.title=a.name;
+  if(a.icon){const i=el('img');i.src=B+'api/icon?p='+encodeURIComponent(a.p);i.alt='';b.append(i)}else b.append(el('div','ph',(a.name||'?')[0]));
+  b.append(el('span','',a.name));b.onclick=()=>{showHome(false);api('open?p='+encodeURIComponent(a.p))};g.append(b)}
+ const add=el('button','app add');add.append(el('div','ph','+'),el('span','','התקנה'));add.onclick=()=>$('f2').click();g.append(add);
+ const l=$('list');l.textContent='';
+ for(const a of apps){const li=el('li');const d=el('button','','הסרה');
+  d.onclick=async()=>{if(!confirm('להסיר את '+a.name+' מהטלפון?'))return;await api('remove?p='+encodeURIComponent(a.p),{method:'POST'});refresh()};
+  li.append(el('span','',a.name),d);l.append(li)}}
+async function refresh(){try{const r=await api('apps');apps=r.apps;try{localStorage.setItem('apx:apps',JSON.stringify(apps))}catch(e){}draw()}catch(e){}}
+async function status(){let ok=false;try{ok=(await api('status')).ready}catch(e){}
+ $('dot').classList.toggle('on',ok);$('st').textContent=ok?'מחובר ומוכן':'הטלפון עולה, עד דקה…';$('loading').hidden=ok;
+ if(ok)refresh();else setTimeout(status,5000)}
+async function install(f){if(!f)return;$('st').textContent='מתקין את '+f.name+'…';showHome(true);
+ const r=await api('install',{method:'PUT',body:f});$('st').textContent=r.ok?'הותקן':'ההתקנה נכשלה: '+r.msg;await refresh()}
+$('f').onchange=e=>{install(e.target.files[0]);e.target.value=''};
+$('f2').onchange=e=>{install(e.target.files[0]);e.target.value=''};
+$('homeBtn').onclick=()=>{api('key?k=3');showHome(true);refresh()};
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{showHome(false);api('key?k='+b.dataset.k)});
+draw();status();
 </script>
 </body>
 </html>
