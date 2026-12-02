@@ -42,9 +42,11 @@ function destReg(I,pc){const w=I[pc],op=w&255,A=(w>>8)&15,AA=w>>8;
 // זיהוי קבועים שהם בעצם float/double (ב-Dalvik קבוע הוא רק ביטים)
 function floatConsts(m){
  const I=m.code.insns,n=I.length,out=new Uint8Array(n),d=m.d;let any=0;
- const use=(pc,reg)=>{
+ const use=(pc,reg,dp=0)=>{
   for(let k=0;k<24&&pc<n;k++){
    const w=I[pc],op=w&255,A=(w>>8)&15,B=w>>12,AA=w>>8;
+   // העתקה לאוגר אחר (move): בודקים גם איך העותק משמש
+   if(dp<3&&op>=0x01&&op<=0x06){const src=op==1||op==4?B:op==2||op==5?I[pc+1]:I[pc+2],dst=op==1||op==4?A:op==2||op==5?AA:I[pc+1];if(src==reg&&dst!=reg){const r=use(pc+isz(I,pc),dst,dp+1);if(r)return r}}
    // שימוש כמספר: גודל מערך, אינדקס, או ערך במערך שאינו אובייקט
    if(op==0x23&&B==reg)return 0;if(op==0x21&&B==reg)return 3;
    if(op>=0x44&&op<=0x51){if((I[pc+1]>>8)==reg)return 0;if((I[pc+1]&255)==reg)return 3;if(AA==reg)return op==0x4d?3:0}
