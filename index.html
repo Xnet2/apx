@@ -21,13 +21,13 @@
    <div class="screen" id="scr">
     <div class="sbar" id="sb"><span id="sbTime"></span><span class="sbIcons">📶 🔋<b id="sbBat">87%</b></span></div>
     <div class="appArea" id="appArea">
-     <div class="welcome" id="welcome">
-      <div class="wicon">📱</div>
-      <h2>פותחים APK, והאפליקציה רצה כאן</h2>
-      <p>בלי אמולטור ובלי התקנה. הקובץ לא נשלח לשום מקום, הכול רץ אצלכם בדפדפן.</p>
-      <label class="big-btn light">בחירת קובץ APK<input id="f2" type="file" accept=".apk,.xapk,.apks,.apkm,.zip" hidden></label>
-      <button class="linkbtn" id="demoBtn">אין לכם קובץ? נסו אפליקציית דוגמה</button>
-      <p class="hint">אפשר גם לגרור קובץ לכאן</p>
+     <div class="welcome launcher" id="welcome">
+      <div class="lclock" id="lclock"></div><div class="ldate" id="ldate"></div>
+      <div class="lgrid" id="lgrid">
+       <label class="lapp ladd" title="התקנת אפליקציה מקובץ APK"><div class="lic">+</div><span>התקנה</span><input id="f2" type="file" accept=".apk,.xapk,.apks,.apkm,.zip" hidden></label>
+       <button class="lapp" id="demoBtn" title="אפליקציית דוגמה"><div class="lic">★</div><span>דוגמה</span></button>
+      </div>
+      <p class="lhint" id="lhint">לוחצים על "התקנה" ובוחרים קובץ APK. האפליקציה רצה כאן בדפדפן ונשמרת במסך הבית. אפשר גם לגרור קובץ לכאן.</p>
      </div>
     </div>
     <div class="layer" id="ovl"></div>
@@ -110,6 +110,7 @@
 <script src="js/rendernode.js"></script>
 <script src="js/composedraw.js"></script>
 <script src="js/app.js"></script>
+<script src="js/launcher.js"></script>
 <script src="js/devices.js"></script>
 </body>
 </html>
