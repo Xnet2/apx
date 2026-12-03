@@ -175,7 +175,7 @@ img.cd{flex-shrink:0;object-fit:contain}
 .picker{display:flex;flex-direction:column;gap:12px;padding:20px}.picker input{font-size:18px;padding:8px;font-family:var(--font)}
 [hidden]{display:none!important}
 #ovl{inset:0;z-index:25}
-.navbar{direction:rtl}
+
 .linkbtn{background:none;border:0;color:#2563eb;font:inherit;font-size:15px;cursor:pointer;text-decoration:underline;margin-top:6px}
 .camL{background:#000;align-items:stretch}
 .cam{position:relative;flex:1;display:flex;flex-direction:column;background:#000;color:#fff;direction:rtl}
@@ -190,20 +190,57 @@ img.cd{flex-shrink:0;object-fit:contain}
 .remoteRow{display:flex;gap:8px;margin-top:10px}.remoteRow input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit}
 #remoteCard details{margin-top:10px}#remoteCard summary{cursor:pointer;color:var(--ac)}.cmd{background:var(--bg);padding:8px;border-radius:8px;font-size:12px;white-space:pre-wrap;word-break:break-all;margin:6px 0}
 
-/* ---------- טלפון בגובה המסך ומסך בית ---------- */
-.phone{width:auto;border-radius:46px;padding:12px 12px 6px;background:#0b0b0d;box-shadow:0 0 0 2px #2a2c31,0 0 0 6px #111,0 30px 60px rgba(0,0,0,.3)}
-.screen{height:clamp(560px,calc(100vh - 172px),1000px);border-radius:32px}
-main{align-items:flex-start;max-width:1200px}
-.navbar{padding:6px 0 0}
-.launcher{justify-content:flex-start;align-items:stretch;padding:40px 16px 16px;gap:0;background:linear-gradient(160deg,#3b5bdb,#7048e8 55%,#c2255c);color:#fff;z-index:4}
-.lclock{text-align:center;font-size:52px;font-weight:300;line-height:1}
-.ldate{text-align:center;opacity:.9;margin:6px 0 30px;font-size:14px}
-.lgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 6px;align-content:start;overflow:auto;flex:1;padding-top:4px}
-.lapp{background:none;border:0;color:#fff;font:inherit;font-size:12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;min-width:0;margin:0;text-decoration:none}
-.lapp img,.lapp .lic{width:56px;height:56px;border-radius:16px;background:#fff;object-fit:contain;box-shadow:0 4px 10px rgba(0,0,0,.25);transition:transform .1s}
-.lapp .lic{display:grid;place-items:center;color:#3b5bdb;font-size:26px;font-weight:700}
-.ladd .lic,#demoBtn .lic{background:rgba(255,255,255,.22);color:#fff;font-weight:400}
-.lapp span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.5)}
-.lapp:hover img,.lapp:hover .lic{transform:scale(1.06)}.lapp:active img,.lapp:active .lic{transform:scale(.92)}
-.lapp.cur img{box-shadow:0 0 0 3px #fff,0 4px 10px rgba(0,0,0,.25)}
-.lhint{font-size:13px;opacity:.85;text-align:center;margin:12px 4px 0;color:#fff}
+/* ---------- עיצוב הטלפון ---------- */
+.phone{position:relative;width:auto;padding:11px;border-radius:52px;background:linear-gradient(145deg,#3a3d44,#16181c 45%,#2b2e34);box-shadow:inset 0 0 0 1.5px #55585f,0 0 0 1px #0a0a0c,0 40px 80px -20px rgba(15,23,42,.45),0 18px 36px -18px rgba(15,23,42,.5)}
+.phone::before,.phone::after{content:'';position:absolute;width:4px;border-radius:2px;background:linear-gradient(90deg,#4a4d54,#26282d)}
+.phone::before{right:-4px;top:150px;height:64px}
+.phone::after{left:-4px;top:120px;height:110px}
+.screen{height:clamp(560px,calc(100vh - 175px),800px);border-radius:42px 42px 0 0;background:#000}
+.sbar{position:relative;height:24px;flex:0 0 24px;direction:rtl;padding:0 22px;font-size:12px;font-weight:500;letter-spacing:.2px;font-family:var(--font)}
+.sbar .cam{position:absolute;left:50%;top:6px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#050506;box-shadow:inset 0 0 0 2px #1b1c20}
+.sbIcons{gap:5px;direction:ltr}.sbIcons svg{display:block}
+#sbBat{font-weight:500;font-size:11px}
+.bat{position:relative;display:inline-block;width:20px;height:10px;border:1.5px solid currentColor;border-radius:3px;opacity:.95}
+.bat::after{content:'';position:absolute;right:-4px;top:2px;width:2px;height:3px;border-radius:0 1px 1px 0;background:currentColor}
+.bat i{position:absolute;left:1px;top:1px;bottom:1px;width:80%;border-radius:1px;background:currentColor}
+.navbar{direction:ltr;height:46px;padding:0 34px;display:flex;align-items:center;justify-content:space-between;background:#000;border-radius:0 0 42px 42px}
+.navbar button{width:58px;height:38px;color:#e8eaed;display:grid;place-items:center;border-radius:19px;font-size:0;transition:background .15s}
+.navbar button:hover{background:rgba(255,255,255,.12)}.navbar button:active{background:rgba(255,255,255,.22)}
+/* מסך הבית */
+.screen.athome,.launcher{background:radial-gradient(120% 70% at 85% 0%,#4263eb 0%,transparent 60%),radial-gradient(110% 60% at 0% 100%,#0b7285 0%,transparent 60%),#0f1730}
+.screen.athome .appArea,.screen.athome .launcher{background:transparent}
+.screen.athome .sbar{background:transparent!important;color:#fff!important}
+.launcher{justify-content:flex-start;align-items:stretch;padding:34px 18px 18px;gap:0;color:#fff;z-index:4;
+}
+.lclock{text-align:center;font-size:64px;font-weight:300;line-height:1;letter-spacing:1px}
+.ldate{text-align:center;opacity:.8;margin:8px 0 34px;font-size:15px}
+.lgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px 6px;align-content:start;overflow:auto;flex:1;padding:4px 2px}
+.lapp{background:none;border:0;color:#fff;font:inherit;font-size:12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;padding:0;min-width:0;margin:0}
+.lapp img,.lapp .lic{width:56px;height:56px;border-radius:18px;background:#fff;object-fit:contain;padding:6px;box-shadow:0 6px 14px rgba(0,0,0,.28);transition:transform .12s}
+.lapp .lic{display:grid;place-items:center;color:#3b5bdb;font-size:24px;font-weight:500;padding:0}
+.ladd .lic,#demoBtn .lic{background:rgba(255,255,255,.16);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);backdrop-filter:blur(6px)}
+.lapp span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.95}
+.lapp:hover img,.lapp:hover .lic{transform:translateY(-2px)}.lapp:active img,.lapp:active .lic{transform:scale(.92)}
+.lapp.cur span::after{content:'';display:block;width:4px;height:4px;border-radius:50%;background:#fff;margin:3px auto 0}
+.lhint{font-size:13px;line-height:1.5;text-align:center;margin:12px 0 0;color:#fff;background:rgba(255,255,255,.1);border-radius:16px;padding:10px 14px}
+/* הווילון */
+.shade{inset:0;padding:0;gap:0;background:rgba(10,12,18,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;flex-direction:column;overflow:hidden}
+.shade:not([hidden]){animation:shIn .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes shIn{from{transform:translateY(-100%)}}
+.shPanel{background:#1c1f26;border-radius:0 0 28px 28px;padding:30px 18px 18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.shTop{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:16px}
+.shTime{font-size:34px;font-weight:300;line-height:1}.shDate{opacity:.75;font-size:13px;margin-top:4px}.shBat{opacity:.75;font-size:13px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{display:flex;align-items:center;gap:10px;padding:12px;border:0;border-radius:18px;background:#2b2f38;color:#e8eaed;font:inherit;font-size:13px;cursor:pointer;text-align:start}
+.tile b{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);font-size:16px;font-weight:400;flex-shrink:0}
+.tile:hover{background:#353a45}.tile.on{background:#a5b4fc;color:#1e1b4b}.tile.on b{background:rgba(30,27,75,.15)}
+.tile[disabled]{opacity:.4;cursor:default}
+.shNotifs{flex:1;overflow:auto;padding:16px 12px 8px;display:flex;flex-direction:column;gap:8px}
+.shadeHead{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:500;color:#fff;padding:0 6px}
+.shClear{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:14px;padding:4px 12px;font:inherit;font-size:12px;cursor:pointer}
+#shadeList{display:flex;flex-direction:column;gap:8px}#shadeList>p{color:#fff;text-align:center;margin:30px 0}
+.shade .notif{border-radius:20px}
+.shadeClose{flex:0 0 34px;background:none;border:0;padding:0;margin:0;cursor:pointer;display:grid;place-items:center}
+.shadeClose i{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.6)}
+@media(max-width:430px){.phone{padding:0;border-radius:0;background:#000;box-shadow:none}.phone::before,.phone::after{display:none}.screen{border-radius:0;height:calc(100vh - 116px)}.navbar{border-radius:0}}
+.welcome .lhint{color:rgba(255,255,255,.85);font-size:13px}

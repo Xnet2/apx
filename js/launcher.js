@@ -13,7 +13,7 @@ const del=pkg=>tx('readwrite',s=>s.delete(pkg)).catch(()=>{});
 const iconData=url=>new Promise(ok=>{if(!url)return ok('');const i=new Image();i.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=96;c.getContext('2d').drawImage(i,0,0,96,96);ok(c.toDataURL('image/png'))}catch(e){ok('')}};i.onerror=()=>ok('');i.src=url});
 
 // ---------- שעון ----------
-function tick(){const d=new Date();const c=$('#lclock'),t=$('#ldate');if(c)c.textContent=d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});if(t)t.textContent=d.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'})}
+function tick(){const d=new Date();const c=$('#lclock'),t=$('#ldate');if(c)c.textContent=d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});const sbt=document.getElementById('sbTime');if(sbt&&!(window.vm&&window.AM&&AM.top()))sbt.textContent=d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});if(t)t.textContent=d.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'})}
 tick();setInterval(tick,10000);
 
 // ---------- ציור הסמלים ----------
@@ -49,8 +49,36 @@ host.load=async function(file,name){
 // ---------- כפתור הבית: מסך הבית עם כל האפליקציות ----------
 host.homeScreen=function(closed){const area=$('#appArea');area.querySelectorAll(':scope>.actwrap,:scope>.home').forEach(e=>e.remove());
  if(!closed){const t=window.AM&&AM.top();if(t){vm.safe(()=>{vm.call(t.$J,'onPause',[]);vm.call(t.$J,'onStop',[])});this.bg=true}}else this.bg=false;
- $('#welcome').hidden=false;$('#sb').classList.remove('hide');$('#sb').style.background='rgba(0,0,0,.15)';$('#sb').classList.remove('light');draw()};
+ $('#welcome').hidden=false;$('#sb').classList.remove('hide');draw()};
 // כשאין אפליקציה פתוחה, גם כפתור הבית מחזיר למסך הבית
 $('#navHome').addEventListener('click',()=>{if(!(window.vm&&AM.top()))host.homeScreen(true)});
 draw();
+})();
+
+// ---------- שורת המצב והווילון ----------
+(()=>{
+const $=s=>document.querySelector(s),scr=$('#scr'),sh=$('#shade'),wel=$('#welcome');
+// מסך הבית מתחת לשורת המצב
+const home=()=>scr.classList.toggle('athome',!wel.hidden);
+new MutationObserver(home).observe(wel,{attributes:true,attributeFilter:['hidden']});home();
+function tick(){const d=new Date();$('#shTime').textContent=d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});$('#shDate').textContent=d.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'});
+ const b=host.battery??87;$('#sbBatFill').style.width=Math.max(8,b*.8)+'%';$('#shBat').textContent='סוללה '+b+'%';
+ const run=!!(window.vm&&window.AM&&AM.top());sh.querySelectorAll('[data-tile=restart],[data-tile=close]').forEach(t=>t.disabled=!host.P);
+ sh.querySelector('[data-tile=dark]').classList.toggle('on',$('#optDark').checked)}
+const open=()=>{tick();host.drawShade();sh.hidden=false},close=()=>sh.hidden=true;
+// לחיצה על שורת המצב פותחת; גם משיכה למטה
+$('#sb').onclick=()=>sh.hidden?open():close();
+let y0=null;$('#sb').addEventListener('pointerdown',e=>{y0=e.clientY});
+window.addEventListener('pointermove',e=>{if(y0!=null&&e.clientY-y0>25){y0=null;if(sh.hidden)open()}});window.addEventListener('pointerup',()=>y0=null);
+// משיכה למעלה או לחיצה על הידית סוגרת
+$('#shadeClose').onclick=close;
+let y1=null;sh.addEventListener('pointerdown',e=>{if(!e.target.closest('button,.notif'))y1=e.clientY});
+sh.addEventListener('pointermove',e=>{if(y1!=null&&y1-e.clientY>40){y1=null;close()}});sh.addEventListener('pointerup',e=>{if(y1!=null&&Math.abs(e.clientY-y1)<5&&e.target.closest('.shNotifs')&&!e.target.closest('#shadeList>*,.shadeHead'))close();y1=null});
+$('#shClear').onclick=()=>{host.notifs.clear();host.drawShade()};
+sh.querySelector('.tiles').onclick=e=>{const t=e.target.closest('[data-tile]');if(!t||t.disabled)return;const k=t.dataset.tile;close();
+ if(k=='home')$('#navHome').click();
+ else if(k=='restart'){wel.hidden=true;host.restart()}
+ else if(k=='close')$('#closeBtn').click();
+ else if(k=='dark'){const o=$('#optDark');o.checked=!o.checked;o.onchange&&o.onchange()}};
+setInterval(()=>{if(!sh.hidden)tick()},10000);
 })();

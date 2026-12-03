@@ -8,7 +8,7 @@
 <meta name="description" content="פותחים קובץ APK והאפליקציה רצה בדפדפן – בלי אמולטור ובלי התקנה">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=20261203">
 </head>
 <body>
 <header class="top">
@@ -19,7 +19,7 @@
  <section class="stage">
   <div class="phone" id="phone">
    <div class="screen" id="scr">
-    <div class="sbar" id="sb"><span id="sbTime"></span><span class="sbIcons">📶 🔋<b id="sbBat">87%</b></span></div>
+    <div class="sbar" id="sb" title="לחיצה או משיכה למטה: וילון ההתראות"><span id="sbTime"></span><span class="cam"></span><span class="sbIcons"><svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M2 22h3v-4H2zm5 0h3v-8H7zm5 0h3V9h-3zm5 0h3V3h-3z"/></svg><svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M12 21l3.6-4.5a6 6 0 0 0-7.2 0zM12 3C7.4 3 3.3 4.8.4 7.6L3 10.8A12.4 12.4 0 0 1 12 7c3.5 0 6.7 1.4 9 3.8l2.6-3.2C20.7 4.8 16.6 3 12 3zm0 6a10 10 0 0 0-7.4 3.3l2.5 3.1a6.6 6.6 0 0 1 9.8 0l2.5-3.1A10 10 0 0 0 12 9z"/></svg><b id="sbBat">87%</b><span class="bat"><i id="sbBatFill"></i></span></span></div>
     <div class="appArea" id="appArea">
      <div class="welcome launcher" id="welcome">
       <div class="lclock" id="lclock"></div><div class="ldate" id="ldate"></div>
@@ -34,12 +34,23 @@
     <div class="layer" id="dlgs"></div>
     <div class="layer" id="pops"></div>
     <div class="layer toastL" id="toasts"></div>
-    <div class="shade" id="shade" hidden><div class="shadeHead">התראות</div><div id="shadeList"></div><button class="shadeClose" id="shadeClose">סגירה</button></div>
+    <div class="shade" id="shade" hidden>
+     <div class="shPanel">
+      <div class="shTop"><div><div class="shTime" id="shTime"></div><div class="shDate" id="shDate"></div></div><div class="shBat" id="shBat"></div></div>
+      <div class="tiles">
+       <button class="tile" data-tile="home"><b>⌂</b><span>מסך הבית</span></button>
+       <button class="tile" data-tile="restart"><b>↻</b><span>הפעלה מחדש</span></button>
+       <button class="tile" data-tile="close"><b>✕</b><span>סגירת האפליקציה</span></button>
+       <button class="tile" data-tile="dark"><b>◐</b><span>מצב כהה</span></button>
+      </div>
+     </div>
+     <div class="shNotifs"><div class="shadeHead"><span>התראות</span><button class="shClear" id="shClear">ניקוי הכול</button></div><div id="shadeList"></div></div>
+     <button class="shadeClose" id="shadeClose" title="סגירת הווילון" aria-label="סגירת הווילון"><i></i></button></div>
    </div>
    <div class="navbar">
-    <button id="navBack" title="חזרה" aria-label="חזרה">◀</button>
-    <button id="navHome" title="מסך הבית" aria-label="מסך הבית">●</button>
-    <button id="navMenu" title="תפריט" aria-label="תפריט">≡</button>
+    <button id="navBack" title="חזרה" aria-label="חזרה"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M17 4v16L5 12z"/></svg></button>
+    <button id="navHome" title="מסך הבית" aria-label="מסך הבית"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+    <button id="navMenu" title="תפריט האפליקציה" aria-label="תפריט האפליקציה"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="5" y="5" width="14" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
    </div>
   </div>
  </section>
@@ -87,30 +98,30 @@
 </main>
 <div id="measure" aria-hidden="true"></div>
 <div class="drop" id="drop" hidden>שחררו את הקובץ כאן</div>
-<script src="js/zip.js"></script>
-<script src="js/res.js"></script>
-<script src="js/dex.js"></script>
-<script src="js/pkg.js"></script>
-<script src="js/vm.js"></script>
-<script src="js/java.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/android.js"></script>
-<script src="js/extra.js"></script>
-<script src="js/reflect.js"></script>
-<script src="js/generics.js"></script>
-<script src="js/compat.js"></script>
-<script src="js/jdkhier.js"></script>
-<script src="js/nav.js"></script>
-<script src="js/abstracts.js"></script>
-<script src="js/nio.js"></script>
-<script src="js/surface.js"></script>
-<script src="js/compose.js"></script>
-<script src="js/okhttp.js"></script>
-<script src="js/textlayout.js"></script>
-<script src="js/rendernode.js"></script>
-<script src="js/composedraw.js"></script>
-<script src="js/app.js"></script>
-<script src="js/launcher.js"></script>
-<script src="js/devices.js"></script>
+<script src="js/zip.js?v=20261203"></script>
+<script src="js/res.js?v=20261203"></script>
+<script src="js/dex.js?v=20261203"></script>
+<script src="js/pkg.js?v=20261203"></script>
+<script src="js/vm.js?v=20261203"></script>
+<script src="js/java.js?v=20261203"></script>
+<script src="js/ui.js?v=20261203"></script>
+<script src="js/android.js?v=20261203"></script>
+<script src="js/extra.js?v=20261203"></script>
+<script src="js/reflect.js?v=20261203"></script>
+<script src="js/generics.js?v=20261203"></script>
+<script src="js/compat.js?v=20261203"></script>
+<script src="js/jdkhier.js?v=20261203"></script>
+<script src="js/nav.js?v=20261203"></script>
+<script src="js/abstracts.js?v=20261203"></script>
+<script src="js/nio.js?v=20261203"></script>
+<script src="js/surface.js?v=20261203"></script>
+<script src="js/compose.js?v=20261203"></script>
+<script src="js/okhttp.js?v=20261203"></script>
+<script src="js/textlayout.js?v=20261203"></script>
+<script src="js/rendernode.js?v=20261203"></script>
+<script src="js/composedraw.js?v=20261203"></script>
+<script src="js/app.js?v=20261203"></script>
+<script src="js/launcher.js?v=20261203"></script>
+<script src="js/devices.js?v=20261203"></script>
 </body>
 </html>
