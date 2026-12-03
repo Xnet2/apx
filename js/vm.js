@@ -43,7 +43,7 @@ function destReg(I,pc){const w=I[pc],op=w&255,A=(w>>8)&15,AA=w>>8;
 function floatConsts(m){
  const I=m.code.insns,n=I.length,out=new Uint8Array(n),d=m.d;let any=0;
  const use=(pc,reg,dp=0)=>{
-  for(let k=0;k<24&&pc<n;k++){
+  for(let k=0;k<400&&pc<n;k++){
    const w=I[pc],op=w&255,A=(w>>8)&15,B=w>>12,AA=w>>8;
    // העתקה לאוגר אחר (move): בודקים גם איך העותק משמש
    if(dp<3&&op>=0x01&&op<=0x06){const src=op==1||op==4?B:op==2||op==5?I[pc+1]:I[pc+2],dst=op==1||op==4?A:op==2||op==5?AA:I[pc+1];if(src==reg&&dst!=reg){const r=use(pc+isz(I,pc),dst,dp+1);if(r)return r}}
@@ -238,7 +238,7 @@ class VM{
   const th=new JThread(this.cur?this.cur.name:'main');th.sync=true;
   this.pushFrame(th,m,args);
   const prev=this.cur;this.cur=th;
-  try{const st=this.exec(th,4e7);if(st!=='done')throw new Error('האפליקציה לא מגיבה (כנראה לולאה אינסופית ב-'+jname(m.cls.name)+'.'+m.name+')');return th.result}
+  try{const st=this.exec(th,4e7);if(st!=='done'){try{window.APX_LOOP=th.frames.slice(-10).map(f=>jname((f.m||f.method||{}).cls?.name||'')+'.'+((f.m||f.method||{}).name)+'@'+f.pc);console.warn('APX לולאה:',window.APX_LOOP.join(' <- '))}catch(e){}throw new Error('האפליקציה לא מגיבה (כנראה לולאה אינסופית ב-'+jname(m.cls.name)+'.'+m.name+')')}return th.result}
   finally{this.cur=prev}
  }
  // קריאה לפי שם על אובייקט (למשל listener.onClick(view)). מחזיר undefined אם אין מתודה כזו

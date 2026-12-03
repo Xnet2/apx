@@ -55,7 +55,7 @@ Object.assign(JClass.prototype,{
  isAnnotation(){const c=vm.cls(this.d);return!!(c&&c.acc&0x2000)},
  isRecord(){return false},isSealed(){return false},getRecordComponents(){return null},getNestHost(){return this},
  getSimpleName(){let n=jname(this.d);if(this.d[0]=='[')return JClass.of(this.d.slice(1)).getSimpleName()+'[]';n=n.slice(n.lastIndexOf('.')+1);const i=n.lastIndexOf('$');if(i>=0){n=n.slice(i+1);if(/^\d+$/.test(n))return''}return n},
- getName(){const d=this.d;if(d[0]=='[')return d.replace(/\//g,'.');const P={Z:'boolean',B:'byte',S:'short',C:'char',I:'int',J:'long',F:'float',D:'double',V:'void'};return P[d]||jname(d)},
+ getName(){const d=this.d;if(!d)return"java.lang.Object";if(d[0]=='[')return d.replace(/\//g,'.');const P={Z:'boolean',B:'byte',S:'short',C:'char',I:'int',J:'long',F:'float',D:'double',V:'void'};return P[d]||jname(d)},
 });
 JField.prototype.getGenericType=function(){const an=clsAnn(this.cls);const sig=an&&sigOf(an.f[this.n]);if(!sig)return this.getType();const p=new SigP(sig,JClass.of(this.cls));const gi=JClass.of(this.cls).genInfo();if(gi.tv)Object.assign(p.tv,gi.tv);return p.field()};
 Object.assign(JField.prototype,{

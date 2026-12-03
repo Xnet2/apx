@@ -2,7 +2,7 @@
 class JField extends JObject{
  constructor(cls,name,type,st){super();this.cls=cls;this.n=name;this.t=type;this.st=st}
  getName(){return this.n}getType(){return JClass.of(this.t)}setAccessible(){}isAccessible(){return true}getModifiers(){return this.st?8:1}getDeclaringClass(){return JClass.of(this.cls)}getGenericType(){return this.getType()}isAnnotationPresent(){return false}getAnnotation(){return null}
- get(o){if(this.st){vm.clinit(this.cls);const s=vm.S[this.cls]||{};return s[this.n]??null}o=o&&(o.$app||o);if(!o)return null;if(o.f&&this.n in o.f)return o.f[this.n];const b=o.$b||o;return b[this.n]??null}
+ get(o){if(this.st&&!vm.C[this.cls]&&LIB[this.cls]&&this.n in LIB[this.cls])return LIB[this.cls][this.n]??null;if(this.st){vm.clinit(this.cls);const s=vm.S[this.cls]||{};return s[this.n]??null}o=o&&(o.$app||o);if(!o)return null;if(o.f&&this.n in o.f)return o.f[this.n];const b=o.$b||o;return b[this.n]??null}
  set(o,v){if(this.st){vm.clinit(this.cls);(vm.S[this.cls]||(vm.S[this.cls]={}))[this.n]=v;return}o=o&&(o.$app||o);if(o.f)o.f[this.n]=v;else o[this.n]=v}
 }
 for(const t of['Int','Long','Boolean','Float','Double','Short','Byte','Char']){JField.prototype['get'+t]=function(o){return this.get(o)};JField.prototype['set'+t]=function(o,v){this.set(o,v)}}
@@ -21,7 +21,7 @@ def(['java.lang.reflect.Modifier'],{isStatic:m=>!!(m&8),isPublic:m=>!!(m&1),isPr
 def(['java.lang.reflect.Array'],{newInstance:(c,n)=>{const a=new Array(n).fill(DEF(c.d));a.$t=c.d;return a},getLength:a=>a.length,get:(a,i)=>a[i],set:(a,i,v)=>{a[i]=v}});
 def(['java.lang.reflect.Proxy'],{newProxyInstance:(l,ifs,h)=>{const p=new Proxy({},{get:(t,n)=>n=='$cn'?(ifs[0]&&ifs[0].d):n=='$ifs'?Array.from(ifs).map(c=>c.d):typeof n=='string'&&!n.startsWith('$')?(...a)=>vm.call(h,'invoke',[p,new JMethod(null,{n}),a]):undefined});return p},isProxyClass:()=>false});
 Object.assign(JClass.prototype,{
- fieldList(declOnly){const out=[];let c=vm.cls(this.d);while(c){for(const f of c.ifl)out.push(new JField(c.name,f.name,f.type,false));for(const f of c.sf)out.push(new JField(c.name,f.name,f.type,true));if(declOnly)break;c=vm.cls(c.sup)}return out},
+ fieldList(declOnly){const out=[];let c=vm.cls(this.d);if(!c){const L=LIB[this.d];if(L&&L.$fields)for(const[n,t,st]of L.$fields)out.push(new JField(this.d,n,t,st));return out}while(c){for(const f of c.ifl)out.push(new JField(c.name,f.name,f.type,false));for(const f of c.sf)out.push(new JField(c.name,f.name,f.type,true));if(declOnly)break;c=vm.cls(c.sup)}return out},
  getDeclaredField(n){const f=this.fieldList(true).find(x=>x.n==n)||this.fieldList(false).find(x=>x.n==n);if(f)return f;const L=LIB[this.d];if(L&&(n in L||L.prototype&&n in L.prototype))return new JField(this.d,n,'Ljava/lang/Object;',n in L);vm.thr('Ljava/lang/NoSuchFieldException;',n)},
  getField(n){return this.getDeclaredField(n)},getDeclaredFields(){const a=this.fieldList(true);a.$t='Ljava/lang/reflect/Field;';return a},getFields(){const a=this.fieldList(false);a.$t='Ljava/lang/reflect/Field;';return a},
  methodList(declOnly){const out=[];let c=vm.cls(this.d);while(c){for(const k in c.m){const m=c.m[k];if(m.name[0]!='<')out.push(new JMethod(m))}if(declOnly)break;c=vm.cls(c.sup)}return out},
