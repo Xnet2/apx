@@ -84,7 +84,9 @@ function draw(){const g=$('grid');g.textContent='';
   d.onclick=async()=>{if(!confirm('להסיר את '+a.name+' מהטלפון?'))return;await api('remove?p='+encodeURIComponent(a.p),{method:'POST'});refresh()};
   li.append(el('span','',a.name),d);l.append(li)}}
 async function refresh(){try{const r=await api('apps');apps=r.apps;try{localStorage.setItem('apx:apps',JSON.stringify(apps))}catch(e){}draw()}catch(e){}}
-async function status(){let ok=false;try{ok=(await api('status')).ready}catch(e){}
+async function status(){let ok=false;try{ok=(await api('status')).ready}catch(e){
+ // אין שרת מאחורי הדף (למשל באתר): מציגים את העיצוב בלבד
+ $('loading').hidden=true;$('st').textContent='תצוגה לדוגמה בלבד: אין כאן שרת';return}
  $('dot').classList.toggle('on',ok);$('st').textContent=ok?'מחובר ומוכן':'הטלפון עולה, עד דקה…';$('loading').hidden=ok;
  if(ok)refresh();else setTimeout(status,5000)}
 async function install(f){if(!f)return;$('st').textContent='מתקין את '+f.name+'…';showHome(true);
