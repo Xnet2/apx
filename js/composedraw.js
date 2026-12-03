@@ -1,7 +1,9 @@
 // ציור של Jetpack Compose: התצוגה הראשית של קומפוז (AndroidComposeView) מקבלת משטח ציור (canvas),
 // ולפני כל ציור נמדדת ונפרסת לפי הגודל של המיכל שלה, כמו שאנדרואיד עושה בכל פריים.
 {const ACV='Landroidx/compose/ui/platform/AndroidComposeView;';
- const isACV=v=>{const o=v&&v.$app;return!!(o&&o.$c&&vm.isa(o.$c.name,ACV))};
+ // גם כשהשמות מקוצרים (R8): המחלקה שבה מופיעים getAndroidViewsHandler$ui_release ו-dispatchDraw היא AndroidComposeView
+ const acvCache=new Map();const looksACV=n=>{if(acvCache.has(n))return acvCache.get(n);let r=false,c=vm.cls(n);while(c&&!r){const ks=Object.keys(c.m);r=ks.some(k=>k.startsWith('getAndroidViewsHandler$ui_release('))&&ks.some(k=>k.startsWith('dispatchDraw('));c=vm.cls(c.sup)}acvCache.set(n,r);return r};
+ const isACV=v=>{const o=v&&v.$app;return!!(o&&o.$c&&(vm.isa(o.$c.name,ACV)||looksACV(o.$c.name)))};
  const oadd=ViewGroup.prototype.addView;
  ViewGroup.prototype.addView=function(c,...r){const res=oadd.call(this,c,...r);const v=c&&(c.$b||c);
   if(v&&!v.composeHost&&isACV(v)){v.composeHost=true;v.el.classList.add('compose');Object.assign(v.el.style,{position:'absolute',inset:'0',width:'100%',height:'100%'});v.setupCanvas();v.needLayout=true;v.scheduleDraw()}
