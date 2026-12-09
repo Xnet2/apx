@@ -9,7 +9,7 @@ class AbsColl extends JObject{
  size(){let n=0;const it=callK(this,K.iterator);while(vm.call(it,'hasNext')){vm.call(it,'next');n++}return n}
  isEmpty(){return(callK(this,K.size)|0)==0}
  contains(x){return itArr(this).some(y=>jeq(y,x))}containsAll(c){return toArr(c).every(x=>vm.call(self_(this),'contains',[x]))}
- toArray(t){const a=itArr(this);a.$t=t&&t.$t||'Ljava/lang/Object;';return a}
+ toArray(t){const a=itArr(this);if(Array.isArray(t)&&t.length>=a.length){for(let i=0;i<a.length;i++)t[i]=a[i];if(t.length>a.length)t[a.length]=null;return t}a.$t=t&&t.$t||'Ljava/lang/Object;';return a}
  add(){vm.thr('Ljava/lang/UnsupportedOperationException;','add')}
  addAll(c){let ch=false;for(const x of toArr(c))ch=!!callK(this,K.add,[x])||ch;return ch}
  remove(x){const it=callK(this,K.iterator);while(vm.call(it,'hasNext')){if(jeq(vm.call(it,'next'),x)){vm.call(it,'remove');return true}}return false}

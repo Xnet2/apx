@@ -8,11 +8,13 @@ A.ERR=e=>{try{if(e instanceof Error)return e.stack.slice(0,500);const x=e.o;let 
  return s+' | '+String(Array.isArray(e.trace)?e.trace.slice(0,10).join(' < '):e.trace).slice(0,800)}catch(x){return'ERR:'+x}};
 // כל פונקציה שבאנדרואיד כתובה בקוד מכונה מקבלת ברירת מחדל, אלא אם יש לה מימוש ב-NIMPL
 A.hook=names=>{let n=0;for(const cn of names){let c;try{c=vm.cls(cn)}catch(e){continue}if(!c||!c.m)continue;
- for(const m of Object.values(c.m)){if(!(m.acc&0x100))continue;n++;const key=cn.slice(1,-1).replace(/\//g,'.')+'.'+m.name,r=m.ret;
+ for(const m of Object.values(c.m)){if(!(m.acc&0x100)){m.hk=null;continue}n++;const key=cn.slice(1,-1).replace(/\//g,'.')+'.'+m.name,r=m.ret;
   m.hk=(a,th)=>{const f=A.NIMPL[key+m.sig]||A.NIMPL[key];if(f)return f(a,th);A.NH[key]=(A.NH[key]||0)+1;return r=='J'?(H+=8n):r=='V'?undefined:r=='Z'?false:'IFDBSC'.includes(r)?0:null}}}return n};
 A.boot=async(dexUrl,arscUrl)=>{const t0=performance.now();const buf=await fetch(dexUrl).then(r=>r.arrayBuffer());
  for(const c of new Dex(buf).classes()){vm.C[c.name]=c;delete vm.SH[c.name];A.names.push(c.name)}
  if(arscUrl)vm.P.res.add(await fetch(arscUrl).then(r=>r.arrayBuffer()));
+ // קובצי המשאבים של המערכת (רקעים, צבעים, פריסות); קובץ של האפליקציה גובר על קובץ באותו שם
+ if(A.resZip){const z=new Zip(await fetch(A.resZip).then(r=>r.arrayBuffer()));for(const n of z.names())if(!(n in vm.P.owner)){await z.bytes(n);vm.P.owner[n]=z}}
  const n=A.hook(A.names);A.base();return{classes:A.names.length,natives:n,ms:Math.round(performance.now()-t0)}};
 A.rect=(l,t,r,b)=>A.NW('Landroid/graphics/Rect;','(IIII)',[l,t,r,b]);
 A.base=()=>{const full=()=>A.rect(0,0,host.W||360,host.H||740);
@@ -24,6 +26,41 @@ A.base=()=>{const full=()=>A.rect(0,0,host.W||360,host.H||740);
  const set=t=>t.$set||(t.$set=t.v.map((x,i)=>x?i:-1).filter(i=>i>=0));
  TA.getIndexCount=function(){return set(this).length};TA.getIndex=function(k){return set(this)[k]};TA.hasValue=function(i){return!!this.v[i]};TA.hasValueOrEmpty=function(i){return!!this.v[i]};TA.getType=function(i){return this.v[i]?this.v[i].t|0:0};
  TA.getValue=function(i,tv){const x=this.v[i];if(!x)return false;if(tv.f)fill(tv,x);return true};
+ // סגנונות כמו באנדרואיד: XML, אחר כך style=, אחר כך סגנון ברירת המחדל מערכת הנושא, ובסוף ערכת הנושא עצמה
+ const deref=(x,d=0)=>{if(!x||d>10)return x;if(x.t==2){const y=RS.themeMap[x.d];return y?deref(y,d+1):null}return x};
+ const bagOf=x=>{x=deref(x);if(!x)return null;if(x.t==1&&x.d){const e=RS.entry(x.d);if(e&&e.t=='bag')return RS.bagAll(x.d)}return null};
+ const old=A.oldStyled||(A.oldStyled=THEME.obtainStyledAttributes);
+ THEME.obtainStyledAttributes=function(a,b,c,d){const attrs=Array.isArray(a)?a:Array.isArray(b)?b:[];const set=a&&a.$xml?a.$xml:null;
+  if(Array.isArray(a)){d=c;c=b}c=c|0;d=d|0;
+  const xs=set&&set.a||null;
+  const styleBag=null; // style= כבר ממוזג ב-XAttrs
+  const defBag=(c&&bagOf(RS.themeMap[c]))||(d&&RS.bagAll(d))||null;
+  const v=attrs.map(id=>{let x=null;
+   if(xs){for(const k in xs){const t=xs[k];if(t&&t.rid===id){x=t;break}}if(!x){const n=(RS.name(id)||'').replace(/^attr\//,'');if(n&&xs[n])x=xs[n]}}
+   if(!x&&styleBag)x=styleBag[id];if(!x&&defBag)x=defBag[id];if(!x)x=RS.themeMap[id];
+   return deref(x)||null});
+  return new (LIB['Landroid/content/res/TypedArray;'])(v)};
+ // רקעים: נבנים על ידי קוד הציור המקורי של אנדרואיד (Drawable.createFromXml) ולא בקוד הכתוב ביד
+ TA.getDrawable=function(i){const x=RS.val(this.v[i]);if(!x)return null;return A.drawable(x)};
+ A.drawable=x=>{if(x.t>=0x1c&&x.t<=0x1f)return A.NW('Landroid/graphics/drawable/ColorDrawable;','(I)',[x.d|0]);
+  if(x.t==3&&/\.xml$/.test(x.s)){const root=vm.P.xml(x.s);if(!root)return null;const p=new XmlParserL(root);
+   const res=vm.call(A.ctx,'getResources',[]);return A.ST('Landroid/graphics/drawable/Drawable;','createFromXml(Landroid/content/res/Resources;Lorg/xmlpull/v1/XmlPullParser;Landroid/content/res/Resources$Theme;)Landroid/graphics/drawable/Drawable;',[res,p,null])}
+  A.missDrawable=(A.missDrawable||[]).concat(x.s||x.t);return null};
+ // תמונות המערכת נכללו רק ברזולוציה אחת (xhdpi); בקשה לרזולוציה אחרת מקבלת אותה
+ if(!vm.P.bytes.$aosp){const ob=vm.P.bytes;vm.P.bytes=n=>ob(n)||(/^res\/drawable-[a-z]*dpi-v4\//.test(n)?ob(n.replace(/^res\/drawable-[a-z]*dpi-v4\//,'res/drawable-xhdpi-v4/')):null);vm.P.bytes.$aosp=1}
+ // רשימות צבעים לפי מצב (ColorStateList): נבנות על ידי הקוד המקורי
+ A.csl=x=>{x=RS.val(x);if(!x)return null;const CSL='Landroid/content/res/ColorStateList;';
+  if(x.t>=0x1c&&x.t<=0x1f||x.t==0x10||x.t==0x11)return A.ST(CSL,'valueOf(I)'+CSL,[x.d|0]);
+  if(x.t==3&&/\.xml$/.test(x.s)){const root=vm.P.xml(x.s);if(!root)return null;const res=vm.call(A.ctx,'getResources',[]);
+   return A.ST(CSL,'createFromXml(Landroid/content/res/Resources;Lorg/xmlpull/v1/XmlPullParser;Landroid/content/res/Resources$Theme;)'+CSL,[res,new XmlParserL(root),null])}
+  return null};
+ TA.getColorStateList=function(i){return this.v[i]?A.csl(this.v[i]):null};TA.getComplexColor=TA.getColorStateList;
+ TA.getColor=function(i,d){const x=RS.val(this.v[i]);if(!x)return d;if(x.t==3){const c=A.csl(x);return c?A.CM(c,'getDefaultColor()I'):d}return x.d|0};
+ const RC=LIB['Landroid/content/res/Resources;'];
+ RC.obtainAttributes=(r,theme,set,attrs)=>THEME.obtainStyledAttributes(set,attrs);
+ TA.extractThemeAttrs=function(){return null};TA.getChangingConfigurations=function(){return 0};
+ const RP=LIB['Landroid/content/res/Resources;'].prototype;
+ RP.getDrawableInflater=function(){return this.$infl||(this.$infl=A.NW('Landroid/graphics/drawable/DrawableInflater;','(Landroid/content/res/Resources;Ljava/lang/ClassLoader;)',[this,null]))};
  A.ctx=typeof host.topActivity=='function'?host.topActivity():host.topActivity||host.curCtx};
 A.tryNew=(cn,...more)=>{try{A.last=A.NW(cn,'(Landroid/content/Context;)',[A.ctx,...more]);return'נוצר'}catch(e){A.err=e;return A.ERR(e)}};
 // קריאה לשיטה לפי חתימה מלאה, עם חיפוש במעלה ההורשה
@@ -35,8 +72,19 @@ A.widget=(cls,text,size)=>{const r=A.tryNew(cls||'Landroid/widget/TextView;');if
 // מדידה, מיקום וציור של הרכיב על משטח ציור חדש בדף
 A.show=(v,w)=>{A.CM(v,'measure(II)V',[(1<<30)|w,0]);const h=A.CM(v,'getMeasuredHeight()I');A.CM(v,'layout(IIII)V',[0,0,w,h]);
  const el=document.createElement('canvas');el.width=w;el.height=Math.max(h,1);el.style.cssText='display:block;margin:8px auto;background:#fff;border:1px dashed #999';
- A.drawn=0;A.CM(v,'draw(Landroid/graphics/Canvas;)V',[A.canvasOn(el)]);
+ A.shown=(A.shown||[]).concat([[v,el]]);A.paint1(v,el);
  let d=document.getElementById('aospout');if(!d){d=document.createElement('div');d.id='aospout';d.style.cssText='position:fixed;left:10px;top:10px;z-index:99999;background:#eef;padding:10px;border:2px solid #447;direction:rtl;font-family:Rubik';d.innerHTML='<b>רכיבים מהקוד המקורי של אנדרואיד</b>';document.body.appendChild(d)}
  d.appendChild(el);return w+'x'+h+' ציורי טקסט: '+A.drawn};
+// ציור מחדש (למשל כשתמונה סיימה להיטען)
+A.paint1=(v,el)=>{el.getContext('2d').clearRect(0,0,el.width,el.height);A.drawn=0;A.CM(v,'draw(Landroid/graphics/Canvas;)V',[A.canvasOn(el)])};
+A.onImage=()=>{clearTimeout(A.rt);A.rt=setTimeout(()=>{for(const[v,el]of A.shown||[])A.run(()=>A.paint1(v,el))},30)};
 A.run=f=>{try{return f()}catch(e){A.err=e;return A.ERR(e)}};
+// הדגמה: מסגרת אנכית עם רכיבים מקוריים
+A.items=[[null,'כותרת מהקוד המקורי'],['Landroid/widget/Button;','כפתור ראשון'],['Landroid/widget/EditText;','תיבת עריכה'],['Landroid/widget/CheckBox;','תיבת סימון'],['Landroid/widget/Button;','כפתור שני']];
+A.demo=async(items=A.items,w=320)=>{document.getElementById('aospout')?.remove();A.shown=[];A.NH={};const t0=performance.now();
+ const r=A.run(()=>{const ll=A.NW('Landroid/widget/LinearLayout;','(Landroid/content/Context;)',[A.ctx]);A.CM(ll,'setOrientation(I)V',[1]);A.CM(ll,'setPadding(IIII)V',[16,16,16,16]);A.root=ll;
+  for(const[c,t]of items)A.CM(ll,'addView(Landroid/view/View;)V',[A.widget(c,t,18)]);return A.show(ll,w)});
+ const ms=Math.round(performance.now()-t0);await Promise.all(A.pending);await new Promise(r=>setTimeout(r,200));return[r,ms+' אלפיות']};
+// טעינה מלאה לבדיקה
+A.setup=async(dex='/test-apk/aosp4.dex')=>{A.resZip='/test-apk/fwres.zip';const b=await A.boot(dex,'/test-apk/fw.arsc');RS.setTheme(RS.themeId);A.base();return b};
 return A})();

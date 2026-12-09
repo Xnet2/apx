@@ -16,6 +16,8 @@ N[G+'Paint.nGetNativeFinalizer']=()=>1n;
 for(const k of['TextSize','TextScaleX','TextSkewX','Flags','Alpha','Style','StrokeWidth','StrokeMiter','StrokeCap','StrokeJoin','TextAlign','LetterSpacing','WordSpacing','Hinting','StartHyphenEdit','EndHyphenEdit']){
  N[G+'Paint.nGet'+k]=a=>st(a[0])[k];N[G+'Paint.nSet'+k]=a=>{st(a[0])[k]=a[1]}}
 N[G+'Paint.nSetColor(JI)V']=a=>{const s=st(a[0]);s.Color=a[1]|0;s.Alpha=(a[1]>>>24)&255};
+// צבע ארוך (Color.pack): ב-sRGB הצבע הרגיל נמצא ב-32 הסיביות העליונות
+N[G+'Paint.nSetColor(JJJ)V']=a=>{const s=st(a[0]);const c=BigInt(a[2]);s.Color=Number(BigInt.asIntN(32,c>>32n));s.Alpha=(s.Color>>>24)&255};
 N[G+'Paint.nSetAlpha']=a=>{const s=st(a[0]);s.Alpha=a[1]&255;s.Color=(s.Color&0xffffff)|(s.Alpha<<24)};
 N[G+'Paint.nSetFakeBoldText']=a=>{st(a[0]).bold=!!a[1]};
 N[G+'Paint.nSetTypeface']=a=>{st(a[0]).Typeface=a[1]};
@@ -74,6 +76,95 @@ N[T+'LineBreaker.nComputeLineBreaks']=a=>{const t=a[1],m=MT.get(a[2]),len=a[3],{
 N[T+'LineBreaker.nGetLineCount']=a=>LR.get(a[0]).length;
 N[T+'LineBreaker.nGetLineBreakOffset']=a=>LR.get(a[0])[a[1]].end;N[T+'LineBreaker.nGetLineWidth']=a=>LR.get(a[0])[a[1]].width;
 N[T+'LineBreaker.nGetLineAscent']=a=>LR.get(a[0])[a[1]].as;N[T+'LineBreaker.nGetLineDescent']=a=>LR.get(a[0])[a[1]].d;N[T+'LineBreaker.nGetLineFlag']=a=>LR.get(a[0])[a[1]].flag;
+// ---- תמונות (Bitmap / ImageDecoder / NinePatch): הפענוח בדפדפן הוא אסינכרוני, ולכן מציירים מחדש כשהתמונה מוכנה ----
+const BM=new Map();let bh=40000n;AOSP.pending=[];AOSP.BM=BM;
+const pngInfo=b=>{const v=new DataView(b.buffer,b.byteOffset,b.byteLength);if(v.getUint32(0)!=0x89504e47)return{w:1,h:1};let p=8,np=null;const w=v.getUint32(16),h=v.getUint32(20);
+ while(p+8<=b.length){const len=v.getUint32(p),t=String.fromCharCode(b[p+4],b[p+5],b[p+6],b[p+7]);if(t=='npTc')np=b.slice(p+8,p+8+len);if(t=='IEND')break;p+=12+len}return{w,h,np}};
+// npTc: מבנה Res_png_9patch בסדר בתים גדול
+const npParse=c=>{if(!c)return null;const u=Uint8Array.from(c,x=>x&255),v=new DataView(u.buffer);const nx=u[1],ny=u[2];const i=k=>v.getInt32(k);
+ const pad=[i(12),i(16),i(20),i(24)];const xs=[],ys=[];let o=32;for(let k=0;k<nx;k++,o+=4)xs.push(i(o));for(let k=0;k<ny;k++,o+=4)ys.push(i(o));return{xs,ys,pad}};
+const toJBytes=u=>{const a=Array.from(u,x=>x<<24>>24);a.$t='B';return a};
+const decodeImg=(info,bytes)=>{info.p=createImageBitmap(new Blob([bytes],{type:'image/png'})).then(im=>{info.img=im;AOSP.onImage&&AOSP.onImage()}).catch(()=>{});AOSP.pending.push(info.p)};
+N[G+'ImageDecoder.nCreate(Ljava/io/InputStream;[BZLandroid/graphics/ImageDecoder$Source;)Landroid/graphics/ImageDecoder;']=a=>{
+ const bytes=a[0].data?a[0].data():new Uint8Array(a[0].readAllBytes());const inf=pngInfo(bytes);const h=(bh+=8n);
+ const info={w:inf.w,h:inf.h,np:inf.np,chunk:npParse(inf.np)};decodeImg(info,bytes);BM.set(h,info);
+ return AOSP.NW('Landroid/graphics/ImageDecoder;','(JIIZZ)',[h,inf.w,inf.h,false,!!inf.np])};
+N[G+'ImageDecoder.nGetPadding']=a=>{const i=BM.get(a[0]),r=a[1];if(i&&i.chunk&&r&&r.f){const[l,R,t,b]=i.chunk.pad;r.f.left=l;r.f.right=R;r.f.top=t;r.f.bottom=b}else if(r&&r.f){r.f.left=r.f.top=r.f.right=r.f.bottom=-1}};
+N[G+'ImageDecoder.nGetMimeType']=()=>'image/png';N[G+'ImageDecoder.nClose']=()=>{};
+N[G+'ImageDecoder.nGetSampledSize']=a=>{const i=BM.get(a[0]);return AOSP.NW('Landroid/util/Size;','(II)',[Math.ceil(i.w/a[1]),Math.ceil(i.h/a[1])])};
+// (ptr, decoder, doPostProcess, width, height, cropRect, mutable, allocator, unpremul, conserveMemory, asAlphaMask, colorSpace, extended)
+N[G+'ImageDecoder.nDecodeBitmap']=a=>{const src=BM.get(a[0]);const h=(bh+=8n);const w=a[3]||src.w,ht=a[4]||src.h;
+ const info={w,h:ht,sx:w/src.w,sy:ht/src.h,src,np:src.np,chunk:src.chunk};Object.defineProperty(info,'img',{get:()=>src.img});BM.set(h,info); // התמונה עצמה אולי עוד נטענת
+ return AOSP.NW('Landroid/graphics/Bitmap;','(JIIIZ[BLandroid/graphics/NinePatch$InsetStruct;)',[h,w,ht,160,true,src.np?toJBytes(src.np):null,null])};
+const B2=G+'Bitmap.';N[B2+'nativeGetNativeFinalizer']=()=>1n;N[B2+'nativeConfig']=()=>5;N[B2+'nativeHasAlpha']=()=>true;N[B2+'nativeIsPremultiplied']=()=>true;
+N[B2+'nativeRowBytes']=a=>{const i=BM.get(a[0]);return i?i.w*4:0};N[B2+'nativeGenerationId']=()=>1;N[B2+'nativeIsImmutable']=()=>true;N[B2+'nativeIsSRGB']=()=>true;
+N[G+'NinePatch.validateNinePatchChunk']=a=>{const h=(bh+=8n);BM.set(h,{chunk:npParse(a[0])});return h};
+N[G+'NinePatch.nativeGetTransparentRegion']=()=>0n;N[G+'NinePatch.isNinePatchChunk']=a=>!!a[0];
+// מסנני צבע (גוון לרכיבים): נשמרים כצבע + מצב מיזוג
+const CF=new Map();let cfh=50000n;AOSP.CF=CF;
+AOSP.blendFilter=a=>{const h=(cfh+=8n);CF.set(h,{color:a[0]|0,mode:a[1]});return h};
+N[G+'Paint.nSetColorFilter']=a=>{st(a[0]).filter=a[1];return a[1]};
+// ציור תמונה עם גוון: מציירים למשטח עזר ומשתמשים בצבע במקום התמונה (SRC_IN)
+const tinted=(img,s,w,h)=>{const f=s&&CF.get(s.filter);if(!f)return img;const c=new OffscreenCanvas(Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));const x=c.getContext('2d');x.drawImage(img,0,0,c.width,c.height);x.globalCompositeOperation='source-in';x.fillStyle=rgba(f.color);x.fillRect(0,0,c.width,c.height);return c};
+N[G+'BlendModeColorFilter.native_CreateBlendModeFilter']=N[G+'PorterDuffColorFilter.native_CreateBlendModeFilter']=AOSP.blendFilter;
+N[G+'ColorFilter.nativeGetFinalizer']=N[G+'Shader.nativeGetFinalizer']=()=>1n;
+// ---- Path: רשימת פקודות שמתורגמת ל-Path2D של הדפדפן ----
+const PT=new Map();let pth=60000n;const pt=h=>{let p=PT.get(h);if(!p)PT.set(h,p={c:[],fill:0});return p};
+N[G+'Path.nInit()J']=()=>{const h=(pth+=8n);pt(h);return h};N[G+'Path.nInit(J)J']=a=>{const h=(pth+=8n);PT.set(h,{c:pt(a[0]).c.slice(),fill:pt(a[0]).fill});return h};
+N[G+'Path.nGetFinalizer']=()=>1n;N[G+'Path.nReset']=N[G+'Path.nRewind']=a=>{pt(a[0]).c=[]};N[G+'Path.nSet']=a=>{pt(a[0]).c=pt(a[1]).c.slice()};
+N[G+'Path.nIsEmpty']=a=>!pt(a[0]).c.length;N[G+'Path.nSetFillType']=a=>{pt(a[0]).fill=a[1]};N[G+'Path.nGetFillType']=a=>pt(a[0]).fill;
+for(const k of['MoveTo','LineTo','QuadTo','CubicTo','Close','AddRect','AddOval','AddCircle','AddRoundRect(JFFFFFFI)V','AddRoundRect(JFFFF[FI)V','AddArc','ArcTo','AddPath(JJ)V','Offset']){const nm=k.replace(/\(.*/,'');N[G+'Path.n'+k]=a=>{pt(a[0]).c.push([nm,a.slice(1)])}}
+const path2d=h=>{const p=new Path2D();for(const[k,a]of pt(h).c){switch(k){case'MoveTo':p.moveTo(a[0],a[1]);break;case'LineTo':p.lineTo(a[0],a[1]);break;case'QuadTo':p.quadraticCurveTo(...a.slice(0,4));break;case'CubicTo':p.bezierCurveTo(...a.slice(0,6));break;case'Close':p.closePath();break;
+ case'AddRect':p.rect(a[0],a[1],a[2]-a[0],a[3]-a[1]);break;case'AddOval':p.ellipse((a[0]+a[2])/2,(a[1]+a[3])/2,(a[2]-a[0])/2,(a[3]-a[1])/2,0,0,7);break;case'AddCircle':p.moveTo(a[0]+a[2],a[1]);p.arc(a[0],a[1],a[2],0,7);break;
+ case'AddRoundRect':{const r=Array.isArray(a[4])?[a[4][0]]:[a[4]];p.roundRect(a[0],a[1],a[2]-a[0],a[3]-a[1],r);break}case'AddPath':p.addPath(path2d(a[0]));break;case'Svg':p.addPath(new Path2D(a[0]));break}}return p};
+AOSP.path2d=path2d;
+// ---- VectorDrawable: עץ של קבוצות ומסלולים; נתוני המסלול הם מחרוזת SVG שהדפדפן מבין ישירות ----
+const VD=new Map();let vdh=70000n;AOSP.VD=VD;const D='android.graphics.drawable.VectorDrawable.';
+const vnew=o=>{const h=(vdh+=8n);VD.set(h,o);return h};const vd=h=>VD.get(h);
+const GDEF=()=>({kind:'g',kids:[],p:[0,0,0,1,1,0,0]});
+const PDEF=()=>({kind:'p',d:'',p:{sw:0,sc:0,sa:1,fc:0,fa:1,ts:0,te:1,to:0,cap:0,join:0,miter:4,ft:0}});
+N[D+'nCreateGroup()J']=()=>vnew(GDEF());N[D+'nCreateGroup(J)J']=a=>vnew(Object.assign(GDEF(),{p:vd(a[0]).p.slice()}));
+N[D+'nCreateFullPath()J']=()=>vnew(PDEF());N[D+'nCreateFullPath(J)J']=a=>{const s=vd(a[0]);return vnew({kind:'p',d:s.d,p:Object.assign({},s.p)})};
+N[D+'nCreateClipPath()J']=()=>vnew({kind:'c',d:''});N[D+'nCreateClipPath(J)J']=a=>vnew({kind:'c',d:vd(a[0]).d});
+N[D+'nCreateTree']=a=>vnew({kind:'t',root:a[0],vw:24,vh:24,alpha:1});N[D+'nCreateTreeFromCopy']=a=>vnew(Object.assign({},vd(a[0]),{root:a[1]}));
+N[D+'nAddChild']=a=>{vd(a[0]).kids.push(a[1])};N[D+'nSetName']=()=>{};N[D+'nSetAllowCaching']=N[D+'nSetAntiAlias']=()=>{};
+N[D+'nSetRendererViewportSize']=a=>{const t=vd(a[0]);t.vw=a[1];t.vh=a[2]};
+N[D+'nSetRootAlpha']=a=>{vd(a[0]).alpha=a[1];return true};N[D+'nGetRootAlpha']=a=>vd(a[0]).alpha;
+N[D+'nGetGroupProperties']=a=>{const g=vd(a[0]);for(let i=0;i<a[2];i++)a[1][i]=g.p[i];return true};
+N[D+'nUpdateGroupProperties']=a=>{vd(a[0]).p=a.slice(1,8)};
+const GK=['Rotation','PivotX','PivotY','ScaleX','ScaleY','TranslateX','TranslateY'];GK.forEach((k,i)=>{N[D+'nGet'+k]=a=>vd(a[0]).p[i];N[D+'nSet'+k]=a=>{vd(a[0]).p[i]=a[1]}});
+const PK=['sw','sc','sa','fc','fa','ts','te','to','cap','join','miter','ft'],PI={sc:1,fc:1,cap:1,join:1,ft:1};
+N[D+'nGetFullPathProperties']=a=>{const p=vd(a[0]).p,dv=new DataView(new ArrayBuffer(48));PK.forEach((k,i)=>PI[k]?dv.setInt32(i*4,p[k]|0,true):dv.setFloat32(i*4,p[k],true));for(let i=0;i<Math.min(48,a[2]);i++)a[1][i]=dv.getInt8(i);return true};
+// (ptr, strokeWidth, strokeColor, strokeAlpha, fillColor, fillAlpha, trimStart, trimEnd, trimOffset, miter, cap, join, fillType)
+N[D+'nUpdateFullPathProperties']=a=>{const p=vd(a[0]).p;Object.assign(p,{sw:a[1],sc:a[2],sa:a[3],fc:a[4],fa:a[5],ts:a[6],te:a[7],to:a[8],miter:a[9],cap:a[10],join:a[11],ft:a[12]})};
+for(const[k,f]of[['StrokeWidth','sw'],['StrokeColor','sc'],['StrokeAlpha','sa'],['FillColor','fc'],['FillAlpha','fa'],['TrimPathStart','ts'],['TrimPathEnd','te'],['TrimPathOffset','to']]){N[D+'nGet'+k]=a=>vd(a[0]).p[f];N[D+'nSet'+k]=a=>{vd(a[0]).p[f]=a[1]}}
+N[D+'nUpdateFullPathFillGradient']=N[D+'nUpdateFullPathStrokeGradient']=()=>{};
+const PP='android.util.PathParser.';
+N[PP+'nCreatePathDataFromString']=a=>vnew({kind:'d',d:S(a[0])});N[PP+'nCreateEmptyPathData']=()=>vnew({kind:'d',d:''});N[PP+'nCreatePathData']=a=>vnew({kind:'d',d:vd(a[0]).d});
+N[PP+'nSetPathData']=a=>{vd(a[0]).d=vd(a[1]).d};N[PP+'nParseStringForPath']=a=>{pt(a[0]).c.push(['Svg',[S(a[1])]])};N[PP+'nCreatePathFromPathData']=a=>{pt(a[0]).c.push(['Svg',[vd(a[1]).d]])};
+N[PP+'nCanMorph']=()=>true;N[PP+'nInterpolatePathData']=a=>{vd(a[0]).d=(a[3]<.5?vd(a[1]):vd(a[2])).d;return true};N[PP+'nFinalize']=()=>{};
+N[D+'nSetPathData']=a=>{vd(a[0]).d=vd(a[1]).d};N[D+'nSetPathString']=a=>{vd(a[0]).d=S(a[1])};
+const argbA=(c,al)=>{const a=((c>>>24)&255)/255*al;return'rgba('+((c>>16)&255)+','+((c>>8)&255)+','+(c&255)+','+a+')'};
+// (tree, canvas, colorFilter, bounds, needsMirroring, canReuseCache)
+N[D+'nDraw']=a=>{const t=vd(a[0]),x=cv(a[1]).ctx,b=a[3].f,f=CF.get(a[2]);const w=b.right-b.left,h=b.bottom-b.top;if(w<=0||h<=0)return 0;
+ x.save();x.translate(b.left,b.top);if(a[4]){x.translate(w,0);x.scale(-1,1)}x.scale(w/t.vw,h/t.vh);x.globalAlpha*=t.alpha;
+ const col=(c,al)=>f?argbA((f.color&0xffffff)|((((c>>>24)&255)*((f.color>>>24)&255)/255)<<24),al):argbA(c,al);
+ const draw=g=>{x.save();const[r,px,py,sx,sy,tx,ty]=g.p;x.translate(tx+px,ty+py);x.rotate(r*Math.PI/180);x.scale(sx,sy);x.translate(-px,-py);
+  for(const kh of g.kids){const k=vd(kh);if(!k)continue;if(k.kind=='g')draw(k);else if(k.kind=='c'){if(k.d)x.clip(new Path2D(k.d))}
+   else if(k.d){const p=new Path2D(k.d),q=k.p;if(q.fc&&(q.fc>>>24)){x.fillStyle=col(q.fc,q.fa);x.fill(p,q.ft==1?'evenodd':'nonzero')}
+    if(q.sc&&q.sw>0&&(q.sc>>>24)){x.strokeStyle=col(q.sc,q.sa);x.lineWidth=q.sw;x.lineCap=['butt','round','square'][q.cap]||'butt';x.lineJoin=['miter','round','bevel'][q.join]||'miter';x.miterLimit=q.miter;x.stroke(p)}}}
+  x.restore()};
+ const root=vd(t.root);if(root)draw(root);x.restore();return w*h};
+N['com.android.internal.util.VirtualRefBasePtr.nIncStrong']=N['com.android.internal.util.VirtualRefBasePtr.nDecStrong']=()=>{};
+// ---- RenderNode: רק שומר מאפיינים; הציור עצמו נעשה בדרך התוכנה (בלי האצת חומרה) ----
+const RN=new Map();let rh=30000n;const rn=h=>{let r=RN.get(h);if(!r)RN.set(h,r={l:0,t:0,r:0,b:0,alpha:1,elev:0,tz:0});return r};
+N[G+'RenderNode.nCreate']=()=>{const h=(rh+=8n);rn(h);return h};N[G+'RenderNode.nGetNativeFinalizer']=()=>1n;
+N[G+'RenderNode.nSetLeftTopRightBottom']=a=>{Object.assign(rn(a[0]),{l:a[1],t:a[2],r:a[3],b:a[4]});return true};
+for(const k of['Left','Top','Right','Bottom'])N[G+'RenderNode.nGet'+k]=a=>rn(a[0])[k[0].toLowerCase()];
+N[G+'RenderNode.nGetWidth']=a=>{const r=rn(a[0]);return r.r-r.l};N[G+'RenderNode.nGetHeight']=a=>{const r=rn(a[0]);return r.b-r.t};
+N[G+'RenderNode.nHasIdentityMatrix']=()=>true;N[G+'RenderNode.nGetAlpha']=a=>rn(a[0]).alpha;N[G+'RenderNode.nSetAlpha']=a=>{rn(a[0]).alpha=a[1];return true};
+N[G+'RenderNode.nGetScaleX']=N[G+'RenderNode.nGetScaleY']=()=>1;
+N[G+'Matrix.nCreate']=()=>(rh+=8n);N[G+'Matrix.nGetNativeFinalizer']=()=>1n;N[G+'Matrix.nIsIdentity']=()=>true;
 // ---- Canvas: כל ידית מצביעה על משטח ציור של הדפדפן ----
 const CV=new Map();let ch=9000n;
 N[G+'Canvas.nInitRaster']=()=>{const h=(ch+=8n);CV.set(h,{ctx:null,n:1});return h};
@@ -82,7 +173,8 @@ const cv=h=>CV.get(h)||{ctx:mc,n:1};
 // קנבס אמיתי של אנדרואיד שמצייר לתוך אלמנט canvas של הדפדפן
 AOSP.canvasOn=el=>{const c=AOSP.NW('Landroid/graphics/Canvas;','()',[]);const s=CV.get(c.f.mNativeCanvasWrapper);s.ctx=el.getContext('2d');s.el=el;return c};
 const rgba=c=>'rgba('+((c>>16)&255)+','+((c>>8)&255)+','+(c&255)+','+(((c>>>24)&255)/255)+')';
-const use=(x,ph)=>{const s=st(ph);x.fillStyle=x.strokeStyle=rgba(s.Color);x.lineWidth=Math.max(1,s.StrokeWidth||0);return s};
+// מסנן צבע (גוון) מחליף את הצבע ושומר על השקיפות
+const use=(x,ph)=>{const s=st(ph);const f=s.filter&&CF.get(s.filter);const c=f?((f.color&0xffffff)|((((f.color>>>24)&255)*((s.Color>>>24)&255)/255)<<24)):s.Color;x.fillStyle=x.strokeStyle=rgba(c);x.lineWidth=Math.max(1,s.StrokeWidth||0);return s};
 const paintIt=(x,s)=>{if(s.Style==1)x.stroke();else{x.fill();if(s.Style==2)x.stroke()}};
 N[G+'Canvas.nGetWidth']=a=>{const s=cv(a[0]);return s.el?s.el.width:0};N[G+'Canvas.nGetHeight']=a=>{const s=cv(a[0]);return s.el?s.el.height:0};
 N[G+'Canvas.nSave']=a=>{const s=cv(a[0]);s.ctx.save();return s.n++};
@@ -92,7 +184,8 @@ N[G+'Canvas.nRestoreToCount']=a=>{const s=cv(a[0]);while(s.n>Math.max(1,a[1])){s
 N[G+'Canvas.nGetSaveCount']=a=>cv(a[0]).n;
 N[G+'Canvas.nTranslate']=a=>cv(a[0]).ctx.translate(a[1],a[2]);N[G+'Canvas.nScale']=a=>cv(a[0]).ctx.scale(a[1],a[2]);
 N[G+'Canvas.nRotate']=a=>cv(a[0]).ctx.rotate(a[1]*Math.PI/180);N[G+'Canvas.nSkew']=a=>cv(a[0]).ctx.transform(1,a[2],a[1],1,0,0);
-N[G+'Canvas.nClipRect']=a=>{const x=cv(a[0]).ctx;x.beginPath();x.rect(a[1],a[2],a[3]-a[1],a[4]-a[2]);x.clip();return true};
+// op: 0 = DIFFERENCE (הכול חוץ מהמלבן), 1 = INTERSECT
+N[G+'Canvas.nClipRect']=a=>{const x=cv(a[0]).ctx;const p=new Path2D();if(a[5]==0){p.rect(-1e5,-1e5,2e5,2e5)}p.rect(a[1],a[2],a[3]-a[1],a[4]-a[2]);x.clip(p,'evenodd');return true};
 N[G+'Canvas.nQuickReject']=()=>false;N[G+'Canvas.nIsOpaque']=()=>false;
 N[G+'Canvas.nGetClipBounds']=a=>{const s=cv(a[0]),r=a[1];if(r&&r.f){r.f.left=0;r.f.top=0;r.f.right=s.el?s.el.width:0;r.f.bottom=s.el?s.el.height:0}return true};
 const B=G+'BaseCanvas.';
@@ -102,6 +195,25 @@ N[B+'nDrawRoundRect']=a=>{const x=cv(a[0]).ctx,s=use(x,a[7]);x.beginPath();x.rou
 N[B+'nDrawCircle']=a=>{const x=cv(a[0]).ctx,s=use(x,a[4]);x.beginPath();x.arc(a[1],a[2],a[3],0,7);paintIt(x,s)};
 N[B+'nDrawOval']=a=>{const x=cv(a[0]).ctx,s=use(x,a[5]);x.beginPath();x.ellipse((a[1]+a[3])/2,(a[2]+a[4])/2,(a[3]-a[1])/2,(a[4]-a[2])/2,0,0,7);paintIt(x,s)};
 N[B+'nDrawLine']=a=>{const x=cv(a[0]).ctx;use(x,a[5]);x.beginPath();x.moveTo(a[1],a[2]);x.lineTo(a[3],a[4]);x.stroke()};
+N[B+'nDrawPath']=a=>{const x=cv(a[0]).ctx,s=use(x,a[2]),p=path2d(a[1]);const ev=pt(a[1]).fill&1?'evenodd':'nonzero';if(s.Style==1)x.stroke(p);else{x.fill(p,ev);if(s.Style==2)x.stroke(p)}};
+N[G+'Canvas.nClipPath']=a=>{cv(a[0]).ctx.clip(path2d(a[1]));return true};
+const alphaOf=ph=>{const s=ph?st(ph):null;return s?((s.Color>>>24)&255)/255:1};
+// (canvas, bitmap, left, top, paint, canvasDensity, screenDensity, bitmapDensity)
+N[B+'nDrawBitmap(JJFFJIII)V']=a=>{const i=BM.get(a[1]);if(!i||!i.img)return;const x=cv(a[0]).ctx;x.save();x.globalAlpha*=alphaOf(a[4]);x.drawImage(tinted(i.img,a[4]&&st(a[4]),i.w,i.h),a[2],a[3],i.w,i.h);x.restore()};
+// (canvas, bitmap, srcL,srcT,srcR,srcB, dstL,dstT,dstR,dstB, paint, screenDensity, bitmapDensity)
+N[B+'nDrawBitmap(JJFFFFFFFFJII)V']=a=>{const i=BM.get(a[1]);if(!i||!i.img)return;const x=cv(a[0]).ctx,sx=(i.sx||1),sy=(i.sy||1);x.save();x.globalAlpha*=alphaOf(a[10]);
+ x.drawImage(tinted(i.img,a[10]&&st(a[10]),i.img.width,i.img.height),a[2]/sx,a[3]/sy,(a[4]-a[2])/sx,(a[5]-a[3])/sy,a[6],a[7],a[8]-a[6],a[9]-a[7]);x.restore()};
+// תשעה חלקים: הקצוות נשארים בגודלם, האמצע נמתח (canvas, bitmap, chunk, l,t,r,b, paint, dstDensity, srcDensity)
+N[B+'nDrawNinePatch']=a=>{const i=BM.get(a[1]),ck=BM.get(a[2]);if(!i||!i.img)return;const c=ck&&ck.chunk||i.chunk;const x=cv(a[0]).ctx;
+ const s=a[7]&&st(a[7]);const im=tinted(i.img,s,i.img.width,i.img.height);const W0=i.img.width,H0=i.img.height,k=(i.sx||1);
+ const dl=a[3],dt=a[4],dw=a[5]-a[3],dh=a[6]-a[4];x.save();x.globalAlpha*=alphaOf(a[7]);
+ if(!c){x.drawImage(im,dl,dt,dw,dh);x.restore();return}
+ // מחלקים לפי הנקודות: כל זוג [a,b] בתוך xs הוא אזור נמתח
+ const seg=(divs,total,dst)=>{const st=[];let p=0;for(let j=0;j<divs.length;j+=2){if(divs[j]>p)st.push([p,divs[j],0]);st.push([divs[j],divs[j+1],1]);p=divs[j+1]}if(p<total)st.push([p,total,0]);
+  const fixed=st.filter(q=>!q[2]).reduce((n,q)=>n+(q[1]-q[0])*k,0),str=st.filter(q=>q[2]).reduce((n,q)=>n+(q[1]-q[0]),0);const f=Math.max(0,dst-fixed)/(str||1);
+  let o=0;return st.map(q=>{const len=q[2]?(q[1]-q[0])*f:(q[1]-q[0])*k;const r=[q[0],q[1]-q[0],o,len];o+=len;return r})};
+ for(const[sy0,shh,dy,dhh]of seg(c.ys,H0,dh))for(const[sx0,sww,dx,dww]of seg(c.xs,W0,dw))if(sww>0&&shh>0&&dww>0&&dhh>0)x.drawImage(im,sx0,sy0,sww,shh,dl+dx,dt+dy,dww,dhh);
+ x.restore()};
 const text=(h,t,px,py,rtl,ph)=>{const x=cv(h).ctx,s=use(x,ph);x.font=font(s);x.textBaseline='alphabetic';x.direction=rtl?'rtl':'ltr';x.textAlign='left';
  const w=W(s,t);if(s.TextAlign==1)px-=w/2;else if(s.TextAlign==2)px-=w;AOSP.drawn=(AOSP.drawn||0)+1;x.fillText(t,px,py)};
 // (canvas, char[], index, count, x, y, flags, paint) / (canvas, String, start, end, x, y, flags, paint)
