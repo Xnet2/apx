@@ -181,7 +181,7 @@ class AL extends Coll{
  chk(i,n){if(i<0||i>=n)vm.thr('Ljava/lang/IndexOutOfBoundsException;','Index: '+i+', Size: '+this.a.length)}
  add(x,y){if(y===undefined){this.a.push(x);this.mod=(this.mod||0)+1;return true}this.chk(x,this.a.length+1);this.a.splice(x,0,y);return true}
  get(i){this.chk(i,this.a.length);return this.a[i]}set(i,x){this.chk(i,this.a.length);const o=this.a[i];this.a[i]=x;return o}
- size(){return this.a.length}isEmpty(){return!this.a.length}clear(){this.a.length=0}toArray(t){const r=this.a.slice();r.$t=t&&t.$t||'Ljava/lang/Object;';return r}
+ size(){return this.a.length}isEmpty(){return!this.a.length}clear(){this.a.length=0}toArray(t){if(Array.isArray(t)&&t.length>=this.a.length){for(let i=0;i<this.a.length;i++)t[i]=this.a[i];if(t.length>this.a.length)t[this.a.length]=null;return t}const r=this.a.slice();r.$t=t&&t.$t||'Ljava/lang/Object;';return r}
  contains(x){return this.indexOf(x)>=0}indexOf(x){return this.a.findIndex(y=>jeq(y,x))}lastIndexOf(x){for(let i=this.a.length-1;i>=0;i--)if(jeq(this.a[i],x))return i;return-1}
  remove(x){if(typeof x=='number'&&this.$idx!==false){this.chk(x,this.a.length);return this.a.splice(x,1)[0]}const i=this.indexOf(x);if(i>=0)this.a.splice(i,1);return i>=0}
  $rm(x,i){}
