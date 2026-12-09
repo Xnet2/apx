@@ -246,11 +246,12 @@ N[M+'nativeGetId']=a=>Number(a[0]&0xffffn);N[M+'nativeIsTouchEvent']=()=>true;N[
 N[M+'nativeGetXOffset']=g('xo',0);N[M+'nativeGetYOffset']=g('yo',0);N[M+'nativeGetXPrecision']=N[M+'nativeGetYPrecision']=()=>1;
 N[M+'nativeOffsetLocation']=a=>{const o=ev(a[0]);o.xo+=a[1];o.yo+=a[2]};
 N[M+'nativeScale']=a=>{const o=ev(a[0]);o.xo*=a[1];o.yo*=a[1];for(const c of o.coords){c.x*=a[1];c.y*=a[1]}};
-const axis=(o,ax,i,raw)=>{const c=o.coords[i]||o.coords[0];return ax==0?c.x+(raw?0:o.xo):ax==1?c.y+(raw?0:o.yo):ax==2?c.p:ax==3?c.s:0};
+const axis=(o,ax,i,raw)=>{const c=o.coords[i]||o.coords[0];return ax==0?c.x+(raw?0:o.xo):ax==1?c.y+(raw?0:o.yo):ax==2?c.p:ax==3?c.s:ax==9?c.vs||0:ax==10?c.hs||0:0};
 N[M+'nativeGetAxisValue']=a=>axis(ev(a[0]),a[1],a[2],false);N[M+'nativeGetRawAxisValue']=a=>axis(ev(a[0]),a[1],a[2],true);
 N[M+'nativeGetPointerCoords']=a=>{const o=ev(a[0]),c=o.coords[a[1]]||o.coords[0],f=a[3].f;f.x=c.x+o.xo;f.y=c.y+o.yo;f.pressure=c.p;f.size=c.s};
 N[M+'nativeGetPointerProperties']=a=>{const f=a[2].f;f.id=ev(a[0]).ids[a[1]]|0;f.toolType=1};
-N[M+'nativeGetSurfaceRotation']=()=>0;N[M+'nativeGetXCursorPosition']=N[M+'nativeGetYCursorPosition']=()=>NaN;
+N[M+'nativeGetSurfaceRotation']=()=>0;// מיקום הסמן של העכבר: אותו מיקום של נקודת המגע
+N[M+'nativeGetXCursorPosition']=a=>axis(ev(a[0]),0,0,false);N[M+'nativeGetYCursorPosition']=a=>axis(ev(a[0]),1,0,false);
 })();
 // Path.approximate: נקודות לאורך המסלול (חלק יחסי מהאורך, x, y), לצורך עקומות האנימציה
 (()=>{const N=AOSP.NIMPL;N['android.graphics.Path.nApproximate']=a=>{const P=AOSP.pathCmds(a[0]);const pts=[];let cx=0,cy=0;
