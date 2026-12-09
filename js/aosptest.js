@@ -59,6 +59,8 @@ A.base=()=>{const full=()=>A.rect(0,0,host.W||360,host.H||740);
  const RC=LIB['Landroid/content/res/Resources;'];
  RC.obtainAttributes=(r,theme,set,attrs)=>THEME.obtainStyledAttributes(set,attrs);
  TA.extractThemeAttrs=function(){return null};TA.getChangingConfigurations=function(){return 0};
+ // אפקט הגל בלחיצה: הגרסה המעוצבת דורשת תוכנית ציור של כרטיס המסך (RuntimeShader), ולכן משתמשים בגרסה הפשוטה (עיגול מתרחב)
+ {const rc=vm.cls('Landroid/graphics/drawable/RippleDrawable;'),k=Object.keys(rc.m).find(x=>x.startsWith('drawPatterned(')),ks=Object.keys(rc.m).find(x=>x.startsWith('drawSolid('));if(k&&ks)rc.m[k].hk=a=>{vm.callM(rc.m[ks],a)}}
  const RP=LIB['Landroid/content/res/Resources;'].prototype;
  RP.getDrawableInflater=function(){return this.$infl||(this.$infl=A.NW('Landroid/graphics/drawable/DrawableInflater;','(Landroid/content/res/Resources;Ljava/lang/ClassLoader;)',[this,null]))};
  A.ctx=typeof host.topActivity=='function'?host.topActivity():host.topActivity||host.curCtx};
@@ -72,7 +74,7 @@ A.widget=(cls,text,size)=>{const r=A.tryNew(cls||'Landroid/widget/TextView;');if
 // מדידה, מיקום וציור של הרכיב על משטח ציור חדש בדף
 A.show=(v,w)=>{A.CM(v,'measure(II)V',[(1<<30)|w,0]);const h=A.CM(v,'getMeasuredHeight()I');A.CM(v,'layout(IIII)V',[0,0,w,h]);
  const el=document.createElement('canvas');el.width=w;el.height=Math.max(h,1);el.style.cssText='display:block;margin:8px auto;background:#fff;border:1px dashed #999';
- A.shown=(A.shown||[]).concat([[v,el]]);A.paint1(v,el);
+ A.shown=(A.shown||[]).concat([[v,el]]);A.paint1(v,el);A.clickable(v,el);
  let d=document.getElementById('aospout');if(!d){d=document.createElement('div');d.id='aospout';d.style.cssText='position:fixed;left:10px;top:10px;z-index:99999;background:#eef;padding:10px;border:2px solid #447;direction:rtl;font-family:Rubik';d.innerHTML='<b>רכיבים מהקוד המקורי של אנדרואיד</b>';document.body.appendChild(d)}
  d.appendChild(el);return w+'x'+h+' ציורי טקסט: '+A.drawn};
 // ציור מחדש (למשל כשתמונה סיימה להיטען)
@@ -87,4 +89,15 @@ A.demo=async(items=A.items,w=320)=>{document.getElementById('aospout')?.remove()
  const ms=Math.round(performance.now()-t0);await Promise.all(A.pending);await new Promise(r=>setTimeout(r,200));return[r,ms+' אלפיות']};
 // טעינה מלאה לבדיקה
 A.setup=async(dex='/test-apk/aosp4.dex')=>{A.resZip='/test-apk/fwres.zip';const b=await A.boot(dex,'/test-apk/fw.arsc');RS.setTheme(RS.themeId);A.base();return b};
+// מגע: אירועי לחיצה ושחרור עוברים דרך dispatchTouchEvent המקורי
+// הרכיבים לא מחוברים לחלון אמיתי, ולכן פעולות שנדחו (post) נשמרות בתור של כל רכיב; מריצים אותן מכאן
+A.flush=v=>{let n=0;const rq=v.f&&v.f.mRunQueue;if(rq&&rq.f.mCount>0){const acts=rq.f.mActions,c=rq.f.mCount;rq.f.mCount=0;
+  for(let i=0;i<c;i++){const ha=acts[i];acts[i]=null;if(ha){vm.call(ha.f.action,'run',[]);n++}}}
+ let k=0;try{k=A.CM(v,'getChildCount()I')}catch(e){}for(let i=0;i<k;i++)n+=A.flush(A.CM(v,'getChildAt(I)Landroid/view/View;',[i]));return n};
+A.touch=(v,action,x,y,down)=>{const ME='Landroid/view/MotionEvent;';const e=A.ST(ME,'obtain(JJIFFI)'+ME,[down,BigInt(Date.now()),action,x,y,0]);
+ const r=A.CM(v,'dispatchTouchEvent('+ME+')Z',[e]);A.CM(e,'recycle()V');return r};
+A.tap=(v,x,y)=>{const t=BigInt(Date.now());const a=A.touch(v,0,x,y,t),b=A.touch(v,1,x,y,t);const n=A.flush(v);return{down:a,up:b,queued:n}};
+// לחיצה על משטח הציור עוברת לרכיב, ואחריה ציור מחדש
+A.clickable=(v,el)=>{el.style.cursor='pointer';el.onclick=ev=>{const r=el.getBoundingClientRect();const x=(ev.clientX-r.left)*el.width/r.width,y=(ev.clientY-r.top)*el.height/r.height;
+ A.lastTap=A.run(()=>JSON.stringify(A.tap(v,x,y)));A.run(()=>A.paint1(v,el))}};
 return A})();

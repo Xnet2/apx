@@ -117,7 +117,7 @@ for(const k of['MoveTo','LineTo','QuadTo','CubicTo','Close','AddRect','AddOval',
 const path2d=h=>{const p=new Path2D();for(const[k,a]of pt(h).c){switch(k){case'MoveTo':p.moveTo(a[0],a[1]);break;case'LineTo':p.lineTo(a[0],a[1]);break;case'QuadTo':p.quadraticCurveTo(...a.slice(0,4));break;case'CubicTo':p.bezierCurveTo(...a.slice(0,6));break;case'Close':p.closePath();break;
  case'AddRect':p.rect(a[0],a[1],a[2]-a[0],a[3]-a[1]);break;case'AddOval':p.ellipse((a[0]+a[2])/2,(a[1]+a[3])/2,(a[2]-a[0])/2,(a[3]-a[1])/2,0,0,7);break;case'AddCircle':p.moveTo(a[0]+a[2],a[1]);p.arc(a[0],a[1],a[2],0,7);break;
  case'AddRoundRect':{const r=Array.isArray(a[4])?[a[4][0]]:[a[4]];p.roundRect(a[0],a[1],a[2]-a[0],a[3]-a[1],r);break}case'AddPath':p.addPath(path2d(a[0]));break;case'Svg':p.addPath(new Path2D(a[0]));break}}return p};
-AOSP.path2d=path2d;
+AOSP.path2d=path2d;AOSP.pathCmds=h=>pt(h).c;
 // ---- VectorDrawable: עץ של קבוצות ומסלולים; נתוני המסלול הם מחרוזת SVG שהדפדפן מבין ישירות ----
 const VD=new Map();let vdh=70000n;AOSP.VD=VD;const D='android.graphics.drawable.VectorDrawable.';
 const vnew=o=>{const h=(vdh+=8n);VD.set(h,o);return h};const vd=h=>VD.get(h);
@@ -221,3 +221,41 @@ N[B+'nDrawText']=a=>text(a[0],Array.isArray(a[1])?sub(a[1],a[2],a[3]):S(a[1]).sl
 // (canvas, String, start, end, ctxStart, ctxEnd, x, y, isRtl, paint) / (canvas, char[], index, count, ctxIndex, ctxCount, x, y, isRtl, paint, measured)
 N[B+'nDrawTextRun']=a=>text(a[0],Array.isArray(a[1])?sub(a[1],a[2],a[3]):S(a[1]).slice(a[2],a[3]),a[6],a[7],!!a[8],a[9]);
 })();
+// ---- MotionEvent: אירוע מגע נשמר כאן; הקוד המקורי (dispatchTouchEvent / onTouchEvent) קורא ממנו ----
+(()=>{const N=AOSP.NIMPL,M='android.view.MotionEvent.';const EV=new Map();let eh=80000n;AOSP.EV=EV;
+const ev=h=>EV.get(h)||{action:0,coords:[{x:0,y:0,p:1,s:1}],ids:[0],xo:0,yo:0};
+const nw=o=>{const h=(eh+=8n);EV.set(h,o);return h};
+// (ptr, deviceId, source, displayId, action, flags, edgeFlags, metaState, buttonState, classification, xOffset, yOffset, xPrecision, yPrecision, downTime, eventTime, pointerCount, props[], coords[])
+N[M+'nativeInitialize']=a=>{const o={dev:a[1],src:a[2],disp:a[3],action:a[4],flags:a[5],edge:a[6],meta:a[7],btn:a[8],xo:a[10],yo:a[11],down:a[14],time:a[15],
+ ids:[],coords:[]};for(let i=0;i<a[16];i++){const p=a[17][i],c=a[18][i];o.ids.push(p?p.f.id:i);o.coords.push({x:c.f.x,y:c.f.y,p:c.f.pressure||1,s:c.f.size||1})}
+ if(a[0]&&EV.has(a[0])){EV.set(a[0],o);return a[0]}return nw(o)};
+N[M+'nativeCopy']=a=>{const s=ev(a[1]);const o=JSON.parse(JSON.stringify(s,(k,v)=>typeof v=='bigint'?{$b:String(v)}:v),(k,v)=>v&&v.$b!=null?BigInt(v.$b):v);if(a[0]&&EV.has(a[0])){EV.set(a[0],o);return a[0]}return nw(o)};
+N[M+'nativeDispose']=a=>{EV.delete(a[0])};
+const g=(k,d)=>a=>{const v=ev(a[0])[k];return v??d};
+N[M+'nativeGetAction']=g('action',0);N[M+'nativeSetAction']=a=>{ev(a[0]).action=a[1]};
+N[M+'nativeGetFlags']=g('flags',0);N[M+'nativeSetFlags']=a=>{ev(a[0]).flags=a[1]};
+N[M+'nativeGetMetaState']=g('meta',0);N[M+'nativeGetButtonState']=g('btn',0);N[M+'nativeSetButtonState']=a=>{ev(a[0]).btn=a[1]};
+N[M+'nativeGetEdgeFlags']=g('edge',0);N[M+'nativeSetEdgeFlags']=a=>{ev(a[0]).edge=a[1]};
+N[M+'nativeGetSource']=g('src',0x1002);N[M+'nativeSetSource']=a=>{ev(a[0]).src=a[1]};N[M+'nativeGetDeviceId']=g('dev',0);
+N[M+'nativeGetDisplayId']=g('disp',0);N[M+'nativeSetDisplayId']=a=>{ev(a[0]).disp=a[1]};
+N[M+'nativeGetDownTimeNanos']=g('down',0n);N[M+'nativeSetDownTimeNanos']=a=>{ev(a[0]).down=a[1]};
+N[M+'nativeGetEventTimeNanos']=g('time',0n);
+N[M+'nativeGetPointerCount']=a=>ev(a[0]).coords.length;N[M+'nativeGetPointerId']=a=>ev(a[0]).ids[a[1]]|0;
+N[M+'nativeFindPointerIndex']=a=>ev(a[0]).ids.indexOf(a[1]);N[M+'nativeGetToolType']=()=>1;N[M+'nativeGetHistorySize']=()=>0;
+N[M+'nativeGetId']=a=>Number(a[0]&0xffffn);N[M+'nativeIsTouchEvent']=()=>true;N[M+'nativeGetClassification']=()=>0;N[M+'nativeGetActionButton']=()=>0;
+N[M+'nativeGetXOffset']=g('xo',0);N[M+'nativeGetYOffset']=g('yo',0);N[M+'nativeGetXPrecision']=N[M+'nativeGetYPrecision']=()=>1;
+N[M+'nativeOffsetLocation']=a=>{const o=ev(a[0]);o.xo+=a[1];o.yo+=a[2]};
+N[M+'nativeScale']=a=>{const o=ev(a[0]);o.xo*=a[1];o.yo*=a[1];for(const c of o.coords){c.x*=a[1];c.y*=a[1]}};
+const axis=(o,ax,i,raw)=>{const c=o.coords[i]||o.coords[0];return ax==0?c.x+(raw?0:o.xo):ax==1?c.y+(raw?0:o.yo):ax==2?c.p:ax==3?c.s:0};
+N[M+'nativeGetAxisValue']=a=>axis(ev(a[0]),a[1],a[2],false);N[M+'nativeGetRawAxisValue']=a=>axis(ev(a[0]),a[1],a[2],true);
+N[M+'nativeGetPointerCoords']=a=>{const o=ev(a[0]),c=o.coords[a[1]]||o.coords[0],f=a[3].f;f.x=c.x+o.xo;f.y=c.y+o.yo;f.pressure=c.p;f.size=c.s};
+N[M+'nativeGetPointerProperties']=a=>{const f=a[2].f;f.id=ev(a[0]).ids[a[1]]|0;f.toolType=1};
+N[M+'nativeGetSurfaceRotation']=()=>0;N[M+'nativeGetXCursorPosition']=N[M+'nativeGetYCursorPosition']=()=>NaN;
+})();
+// Path.approximate: נקודות לאורך המסלול (חלק יחסי מהאורך, x, y), לצורך עקומות האנימציה
+(()=>{const N=AOSP.NIMPL;N['android.graphics.Path.nApproximate']=a=>{const P=AOSP.pathCmds(a[0]);const pts=[];let cx=0,cy=0;
+ for(const[k,v]of P){if(k=='MoveTo'){cx=v[0];cy=v[1];pts.push([cx,cy])}else if(k=='LineTo'){cx=v[0];cy=v[1];pts.push([cx,cy])}
+  else if(k=='CubicTo'||k=='QuadTo'){const q=k=='QuadTo';const x0=cx,y0=cy;for(let i=1;i<=64;i++){const t=i/64,u=1-t;let x,y;
+   if(q){x=u*u*x0+2*u*t*v[0]+t*t*v[2];y=u*u*y0+2*u*t*v[1]+t*t*v[3]}else{x=u*u*u*x0+3*u*u*t*v[0]+3*u*t*t*v[2]+t*t*t*v[4];y=u*u*u*y0+3*u*u*t*v[1]+3*u*t*t*v[3]+t*t*t*v[5]}pts.push([x,y])}cx=q?v[2]:v[4];cy=q?v[3]:v[5]}}
+ if(!pts.length)pts.push([0,0]);let len=0;const d=[0];for(let i=1;i<pts.length;i++){len+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);d.push(len)}
+ const r=[];r.$t='F';pts.forEach((p,i)=>r.push(len?d[i]/len:0,p[0],p[1]));return r}})();
