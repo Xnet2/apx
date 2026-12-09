@@ -21,7 +21,7 @@ N[G+'Paint.nSetColor(JJJ)V']=a=>{const s=st(a[0]);const c=BigInt(a[2]);s.Color=N
 N[G+'Paint.nSetAlpha']=a=>{const s=st(a[0]);s.Alpha=a[1]&255;s.Color=(s.Color&0xffffff)|(s.Alpha<<24)};
 N[G+'Paint.nSetFakeBoldText']=a=>{st(a[0]).bold=!!a[1]};
 N[G+'Paint.nSetTypeface']=a=>{st(a[0]).Typeface=a[1]};
-const font=s=>(s.bold?'bold ':'')+s.TextSize+'px Rubik, Heebo, sans-serif';
+const font=s=>(s.italic?'italic ':'')+(s.bold?'bold ':'')+s.TextSize+'px Rubik, Heebo, sans-serif';
 AOSP.font=font;
 const S=x=>typeof x=='string'?x:x&&x.$s!=null?txt(x):Array.isArray(x)?String.fromCharCode(...x):String(x);
 const sub=(x,i,n)=>Array.isArray(x)?String.fromCharCode(...x.slice(i,i+n)):S(x).substr(i,n);
@@ -259,3 +259,16 @@ N[M+'nativeGetSurfaceRotation']=()=>0;N[M+'nativeGetXCursorPosition']=N[M+'nativ
    if(q){x=u*u*x0+2*u*t*v[0]+t*t*v[2];y=u*u*y0+2*u*t*v[1]+t*t*v[3]}else{x=u*u*u*x0+3*u*u*t*v[0]+3*u*t*t*v[2]+t*t*t*v[4];y=u*u*u*y0+3*u*u*t*v[1]+3*u*t*t*v[3]+t*t*t*v[5]}pts.push([x,y])}cx=q?v[2]:v[4];cy=q?v[3]:v[5]}}
  if(!pts.length)pts.push([0,0]);let len=0;const d=[0];for(let i=1;i<pts.length;i++){len+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);d.push(len)}
  const r=[];r.$t='F';pts.forEach((p,i)=>r.push(len?d[i]/len:0,p[0],p[1]));return r}})();
+// ---- Typeface: ארבעה סגנונות בסיסיים (רגיל, מודגש, נטוי, מודגש-נטוי) בגופן של הדף ----
+(()=>{const N=AOSP.NIMPL,T='android.graphics.Typeface.';const TF=new Map();let tfh=90000n;AOSP.TF=TF;
+const mk=(style,weight)=>{const h=(tfh+=8n);TF.set(h,{style,weight:weight||(style&1?700:400)});return h};
+N[T+'nativeGetStyle']=a=>(TF.get(a[0])||{style:0}).style;N[T+'nativeGetWeight']=a=>(TF.get(a[0])||{weight:400}).weight;
+N[T+'nativeCreateFromTypeface']=a=>mk(a[1]);N[T+'nativeCreateFromTypefaceWithExactStyle']=a=>mk(a[2]?2:0|(a[1]>=600?1:0),a[1]);
+N[T+'nativeCreateWeightAlias']=a=>mk(a[1]>=600?1:0,a[1]);N[T+'nativeGetReleaseFunc']=()=>1n;N[T+'nativeSetDefault']=()=>{};
+// בעת העלייה: יוצרים את גופני ברירת המחדל שבאנדרואיד נטענים מקובצי המערכת
+AOSP.initTypeface=()=>{const cn='Landroid/graphics/Typeface;';vm.clinit(cn);const S=vm.S[cn];if(S.sDefaults&&S.sDefaults[0])return;
+ const t=[0,1,2,3].map(s=>AOSP.NW(cn,'(J)',[mk(s)]));const arr=t.slice();arr.$t=cn;S.sDefaults=arr;
+ S.DEFAULT=S.SANS_SERIF=S.sDefaultTypeface=t[0];S.DEFAULT_BOLD=t[1];S.SERIF=AOSP.NW(cn,'(J)',[mk(0)]);S.MONOSPACE=AOSP.NW(cn,'(J)',[mk(0)])};
+// הדגשה לפי הגופן שנבחר לצבע
+const P='android.graphics.Paint.';const prev=N[P+'nSetTypeface'];N[P+'nSetTypeface']=a=>{prev(a);const f=TF.get(a[1]);AOSP.paint(a[0]).bold=!!(f&&(f.style&1||f.weight>=600));AOSP.paint(a[0]).italic=!!(f&&f.style&2)};
+})();
