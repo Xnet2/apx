@@ -108,4 +108,93 @@ A.screen=async(name,w=360)=>{document.getElementById('aospout')?.remove();A.show
  const r=A.run(()=>{A.root=A.inflate(name);return A.show(A.root,w)});const ms=Math.round(performance.now()-t0);await Promise.all(A.pending);await new Promise(r=>setTimeout(r,200));return[r,ms+' אלפיות']};
 // סיבת השגיאה העמוקה ביותר, כולל שגיאת הדפדפן המקורית
 A.cause=()=>{let o=A.err&&A.err.o;for(let i=0;i<8&&o;i++){if(o.$js)break;const c=vm.call(o,'getCause',[]);if(!c||c===o)break;o=c}return o?txt(vm.call(o,'toString',[]))+(o.$js?' '+String(o.$js.stack).slice(0,400):''):''};
+
+// ======== מצב ניסיוני במריץ עצמו: מסכי האפליקציה נבנים ומצוירים בקוד המקורי של אנדרואיד ========
+A.ON=()=>localStorage.getItem('apx:aosp')=='1';
+// הורדה חד-פעמית של חבילת המערכת (קוד, טבלת משאבים, קובצי עיצוב), לפני שהאפליקציה מתחילה
+A.fetchFramework=async(url,onStep)=>{if(A.fz)return A.fz;onStep&&onStep('מוריד את רכיבי אנדרואיד המקוריים (פעם אחת, כ-12 מגה)…');
+ const z=new Zip(await fetch(url).then(r=>{if(!r.ok)throw new Error('לא הצלחתי להוריד את רכיבי אנדרואיד');return r.arrayBuffer()}));
+ onStep&&onStep('פותח את רכיבי אנדרואיד…');await Promise.all(z.names().map(n=>z.bytes(n)));
+ // קבצים גדולים לא נשמרים במטמון של הקורא, ולכן שומרים אותם כאן
+ A.dexBuf=await z.buf('classes.dex');A.arscBuf=await z.buf('resources.arsc');A.fz=z;return z};
+// שלב 'לפני ציור' של אנדרואיד: בלי חלון אמיתי כל רכיב שומר את המאזינים אצלו, ולכן מפעילים אותם כאן
+// (למשל תיבת טקסט שמיישרת את הרמז לימין בעברית)
+A.preDraw=v=>{const o=v.f&&v.f.mFloatingTreeObserver;if(o)A.CM(o,'dispatchOnPreDraw()Z');const ch=v.f&&v.f.mChildren;if(ch)for(let i=0;i<v.f.mChildrenCount;i++)if(ch[i])A.preDraw(ch[i])};
+// מחלקות שנשארות בגרסה של המריץ, כי הן מחוברות לדף עצמו (הודעה קופצת מוצגת מעל הטלפון)
+A.KEEP=new RegExp('^Landroid/widget/Toast[;$]');
+// התקנה בתוך מכונה חדשה (סינכרוני); נקרא מיד אחרי יצירת המכונה ולפני שקוד האפליקציה רץ
+A.install=()=>{const z=A.fz;const t0=performance.now();A.names=[];
+ for(const c of new Dex(A.dexBuf).classes()){if(A.KEEP.test(c.name))continue;vm.C[c.name]=c;delete vm.SH[c.name];A.names.push(c.name)}
+ const P=vm.P;if(!P.$aosp){P.res.add(A.arscBuf.slice(0));
+  for(const n of z.names())if(n.startsWith('res/')&&!(n in P.owner))P.owner[n]=z;P.$aosp=1}
+ A.hook(A.names);A.base();A.hostMode();A.installMs=Math.round(performance.now()-t0)};
+// רכיב מארח: רכיב רגיל של המריץ שמכיל משטח ציור, ובתוכו עץ הרכיבים המקורי
+A.hosts=new Set();
+A.hostMode=()=>{if(A.hostReady)return;A.hostReady=1;const V=LIB['Landroid/view/View;'];
+ class AospHost extends V{
+  constructor(){super();this.el.style.cssText+=';position:relative;width:100%;height:100%;overflow:hidden;flex:1';const cv=this.cv=document.createElement('canvas');
+   cv.style.cssText='position:absolute;left:0;top:0;touch-action:none';this.el.append(cv);this.lastSteps=-1;this.w=0;this.h=0;
+   const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};let down=0n,isDown=false;
+   // שדה טקסט נסתר שקולט הקלדה מכל סוג מקלדת (גם מקלדת של טלפון), ומעביר אותה לתיבה שבמיקוד
+   const ta=this.ta=document.createElement('textarea');ta.setAttribute('aria-label','הקלדה לאפליקציה');ta.style.cssText='position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none';this.el.append(ta);
+   ta.addEventListener('beforeinput',e=>{const t=e.inputType;let ok=false;if(t=='insertText'||t=='insertReplacementText'||t=='insertFromPaste')ok=this.edit('text',e.data||(e.dataTransfer&&e.dataTransfer.getData('text'))||'');
+    else if(t=='deleteContentBackward')ok=this.edit('back');else if(t=='deleteContentForward')ok=this.edit('del');else if(t=='insertLineBreak'||t=='insertParagraph')ok=this.edit('enter');e.preventDefault()});
+   ta.addEventListener('keydown',e=>{if(e.key=='Enter'||e.key=='Backspace'||e.key=='Delete'){this.key(e)}});
+   cv.onmousedown=e=>e.preventDefault();cv.onclick=()=>ta.focus({preventScroll:true});
+   cv.onpointerdown=e=>{ta.focus({preventScroll:true});cv.setPointerCapture(e.pointerId);isDown=true;down=BigInt(Date.now());this.ev(0,...pos(e),down)};
+   cv.onpointermove=e=>{if(isDown)this.ev(2,...pos(e),down)};
+   cv.onpointerup=e=>{if(!isDown)return;isDown=false;this.ev(1,...pos(e),down)};
+   cv.onpointercancel=e=>{if(!isDown)return;isDown=false;this.ev(3,...pos(e),down)};
+   // גלגלת העכבר: אירוע גלילה כמו של עכבר באנדרואיד (ACTION_SCROLL עם ציר אנכי)
+   cv.onwheel=e=>{e.preventDefault();const[x,y]=pos(e);vm.safe(()=>{const ME='Landroid/view/MotionEvent;';const t=BigInt(Date.now());const m=A.ST(ME,'obtain(JJIFFI)'+ME,[t,t,8,x,y,0]);
+    const o=AOSP.EV.get(m.f.mNativePtr);if(o){o.src=0x2002;o.coords[0].vs=-e.deltaY/64;o.coords[0].hs=e.deltaX/64}A.CM(this.root,'dispatchGenericMotionEvent('+ME+')Z',[m]);A.CM(m,'recycle()V')});this.kick(true)};
+   new ResizeObserver(()=>this.kick()).observe(this.el)}
+  attach(root){this.root=root;A.hosts.add(this);
+   // כיוון ימין לשמאל לאפליקציה בעברית, כמו שהחלון באנדרואיד מקבל אותו מהגדרות המכשיר
+   if(host.rtl)vm.safe(()=>A.CM(root,'setLayoutDirection(I)V',[1]));this.kick()}
+  // הקלדה לתיבת הטקסט שבמיקוד: עריכה ישירה של הטקסט, כך שמאזיני השינוי של האפליקציה מופעלים
+  key(e){const k=e.key;const kind=k=='Backspace'?'back':k=='Delete'?'del':k=='Enter'?'enter':(k.length==1&&!e.ctrlKey&&!e.metaKey)?'text':null;if(!kind)return;if(this.edit(kind,k)){e.preventDefault();e.stopPropagation()}}
+  edit(kind,data){const e={key:kind=='back'?'Backspace':kind=='del'?'Delete':kind=='enter'?'Enter':data,ctrlKey:false,metaKey:false,preventDefault(){},stopPropagation(){}};return this.key0(e)}
+  key0(e){const f=vm.safe(()=>A.CM(this.root,'findFocus()Landroid/view/View;'));if(!f)return;let ok=false;
+   vm.safe(()=>{if(!A.CM(f,'onCheckIsTextEditor()Z'))return;const ed=A.CM(f,'getEditableText()Landroid/text/Editable;');if(!ed)return;
+    const S='Landroid/text/Selection;';let a=A.ST(S,'getSelectionStart(Ljava/lang/CharSequence;)I',[ed]),b=A.ST(S,'getSelectionEnd(Ljava/lang/CharSequence;)I',[ed]);if(a<0)a=b=vm.call(ed,'length',[]);if(a>b)[a,b]=[b,a];
+    const rep=(x,y,s)=>{vm.call(ed,'replace',[x,y,s]);A.ST(S,'setSelection(Landroid/text/Spannable;I)V',[ed,x+s.length]);ok=true};
+    if(e.key=='Backspace'){if(a!=b)rep(a,b,'');else if(a>0)rep(a-1,a,'')}else if(e.key=='Delete'){if(a!=b)rep(a,b,'');else if(b<vm.call(ed,'length',[]))rep(a,b+1,'')}
+    else if(e.key=='Enter'){const multi=(A.CM(f,'getInputType()I')&0x20000)!=0;if(multi)rep(a,b,String.fromCharCode(10));else{A.CM(f,'onEditorAction(I)V',[A.CM(f,'getImeOptions()I')&255||6]);ok=true}}
+    else if(e.key&&!e.ctrlKey&&!e.metaKey)rep(a,b,e.key)});
+   if(ok){e.preventDefault();e.stopPropagation();this.kick(true)}return ok}
+  ev(action,x,y,down){vm.safe(()=>{A.touch(this.root,action,x,y,down);A.flush(this.root)});this.kick(true)}
+  findViewById(id){if(!this.root)return null;try{return A.CM(this.root,'findViewById(I)Landroid/view/View;',[id])}catch(e){return null}}
+  kick(force){if(force)this.force=true;if(this.raf)return;this.raf=requestAnimationFrame(()=>{this.raf=0;this.frame()})}
+  frame(){if(!this.root||!this.el.isConnected)return;const w=Math.round(this.el.clientWidth),h=Math.round(this.el.clientHeight);if(!w||!h)return;
+   const dpr=window.devicePixelRatio||1,cv=this.cv;
+   vm.safe(()=>{A.flush(this.root);
+    const sized=w!=this.w||h!=this.h;if(sized||A.CM(this.root,'isLayoutRequested()Z')){this.w=w;this.h=h;A.CM(this.root,'measure(II)V',[(1<<30)|w,(1<<30)|h]);A.CM(this.root,'layout(IIII)V',[0,0,w,h])}
+    A.preDraw(this.root);
+    if(sized||this.force||vm.steps!==this.lastSteps){this.force=false;
+     if(cv.width!=Math.round(w*dpr)||cv.height!=Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);cv.style.width=w+'px';cv.style.height=h+'px'}
+     const x=cv.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);const c=A.canvasOn(cv);x.setTransform(dpr,0,0,dpr,0,0);
+     A.CM(this.root,'draw(Landroid/graphics/Canvas;)V',[c]);this.lastSteps=vm.steps}});
+   // קוד האפליקציה ממשיך לרוץ (טיימרים, אנימציות): בודקים שוב בעוד רגע
+   clearTimeout(this.tm);this.tm=setTimeout(()=>{if(vm.steps!==this.lastSteps)this.kick()},120)}
+ }
+ A.Host=AospHost;A.onImage=()=>{for(const h of A.hosts)h.kick(true)};
+ const AL=LIB['Landroid/app/Activity;'],AP=AL.prototype,CP=Object.getPrototypeOf(AP);
+ const setCV=AP.setContentView,findV=AP.findViewById,gss=CP.getSystemService;
+ // FrameLayout מקורי כשורש, כמו התוכן של חלון באנדרואיד
+ const frame=ctx=>A.NW('Landroid/widget/FrameLayout;','(Landroid/content/Context;)',[ctx]);
+ AP.setContentView=function(v,lp){if(!A.ON())return setCV.call(this,v,lp);A.ctx=this.$J;let fr=null;
+  if(typeof v=='number'){const x=RS.val({t:1,d:v});if(!x||x.t!=3)return setCV.call(this,v,lp);fr=frame(this.$J);
+   A.CM(A.inflater(this.$J),'inflate(Lorg/xmlpull/v1/XmlPullParser;Landroid/view/ViewGroup;Z)Landroid/view/View;',[new XmlParserL(vm.P.xml(x.s)),fr,true])}
+  else if(v&&v.$c&&!v.el){fr=frame(this.$J);A.CM(fr,'addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V',[v,lp&&lp.$c?lp:A.NW('Landroid/widget/FrameLayout$LayoutParams;','(II)',[-1,-1])])}
+  else return setCV.call(this,v,lp);
+  const h=new AospHost();h.$init(this);h.attach(fr);this.$aospHost=h;return setCV.call(this,h)};
+ AP.findViewById=function(id){const r=findV.call(this,id);if(r)return r;const h=this.$aospHost;return h?h.findViewById(id):null};
+ // LayoutInflater של האפליקציה: גם הוא המקורי, כדי שרכיבים שהיא בונה בעצמה יתאימו לעץ
+ CP.getSystemService=function(n){const k=n&&n.d?n.d:txt(n);if(A.ON()&&(k=='layout_inflater'||k=='Landroid/view/LayoutInflater;'))return A.inflater(this.$J||this);return gss.call(this,n)};
+ AP.getLayoutInflater=function(){return A.inflater(this.$J)};
+ const RP=LIB['Landroid/content/res/Resources;'].prototype,gl=RP.getLayout;
+ RP.getLayout=function(id){if(!A.ON())return gl.call(this,id);const x=RS.val({t:1,d:id});if(!x||x.t!=3)return gl.call(this,id);return new XmlParserL(vm.P.xml(x.s))};
+};
+A.inflater=ctx=>{A.infls=A.infls||new Map();let i=A.infls.get(ctx);if(!i){i=A.NW('Lcom/android/internal/policy/PhoneLayoutInflater;','(Landroid/content/Context;)',[ctx]);A.infls.set(ctx,i)}return i};
 return A})();

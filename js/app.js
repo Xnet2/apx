@@ -198,6 +198,8 @@ const host={
    if(!P.dex.length)throw new Error('אין בחבילה קוד (classes.dex)');
    if(!P.mainActivity)throw new Error('לא נמצא מסך ראשי (Activity) באפליקציה');
    await this.maybeSql();
+   // מצב ניסיוני: רכיבי המסך המקוריים של אנדרואיד
+   if(window.AOSP&&AOSP.ON())await AOSP.fetchFramework('aosp/framework.zip',s=>{const p=box.querySelector('p');if(p)p.textContent=s});
    // אפליקציות Jetpack Compose: נתמכות (ציור דרך שכבות, טקסט, מגע והקלדה). הפתיחה הראשונה איטית יותר
    const compose=P.dex.some(d=>d.classNames().some(c=>c.startsWith('Landroidx/compose/ui/platform/')));
    if(compose)this.log('I','','האפליקציה בנויה ב-Jetpack Compose. הפתיחה הראשונה עשויה לקחת כמה שניות.');
@@ -210,6 +212,7 @@ const host={
  start(activity){
   const P=this.P;this.stopApp();
   vm=new VM(P,this);window.vm=vm;VFS.init(P.pkgName);
+  if(window.AOSP&&AOSP.ON()&&AOSP.fz){try{AOSP.install();this.log('I','','מצב ניסיוני: רכיבי אנדרואיד המקוריים נטענו ('+AOSP.names.length+' מחלקות)')}catch(e){console.error(e);this.log('E','','טעינת רכיבי אנדרואיד המקוריים נכשלה: '+(e.message||e))}}
   for(const k of Object.keys(drawCache))delete drawCache[k];for(const k of Object.keys(services))delete services[k];for(const k of Object.keys(PREFS))delete PREFS[k];_app=null;_mh=null;
   AM.stack=[];AM.services.clear();AM.receivers=[];AM.bound.clear();AM.lcb=null;
   const t=P.app&&P.app.attrs.theme;this.appTheme=t&&t.t==1&&(t.d>>>24)!=1?t.d:0;RS.themeMap={};if(this.appTheme)RS.setTheme(this.appTheme);
@@ -246,6 +249,8 @@ const host={
 window.host=host;
 // ---------- אירועי הדף ----------
 const pick=f=>{if(f)host.load(f,f.name)};
+// מצב ניסיוני: נשמר בדפדפן; כיבוי טוען את הדף מחדש כדי לחזור למריץ הרגיל במלואו
+{const o=$('#optAosp');if(o){o.checked=localStorage.getItem('apx:aosp')=='1';o.onchange=()=>{localStorage.setItem('apx:aosp',o.checked?'1':'0');if(!o.checked)location.reload();else host.log('I','','המצב הניסיוני יופעל באפליקציה הבאה שנפתחת')}}}
 // הורדת APK מהרשת: סינון (למשל נטפרי) עלול לחסום, ואז מחזירים הסבר ברור
 const fetchApk=u=>fetch(u).then(r=>{const blocked=r.status==418||/text\/html/.test(r.headers.get('content-type')||'');if(blocked)throw new Error('ההורדה נחסמה, כנראה על ידי הסינון (למשל נטפרי). אפשר להוריד את הקובץ בדרך אחרת ולבחור אותו מהמחשב.');if(!r.ok)throw new Error('ההורדה נכשלה ('+r.status+')');return r.arrayBuffer()});
 $('#demoBtn').onclick=()=>{host.msg('טוען את אפליקציית הדוגמה…','');fetchApk('sample/demo.apk').then(b=>host.load(b,'demo.apk')).catch(e=>host.msg('לא הצלחתי לטעון את הדוגמה',String(e.message||e),'',['בחירת קובץ APK',()=>$('#f').click()]))};
