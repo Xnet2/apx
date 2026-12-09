@@ -61,6 +61,7 @@ A.base=()=>{const full=()=>A.rect(0,0,host.W||360,host.H||740);
  TA.extractThemeAttrs=function(){return null};TA.getChangingConfigurations=function(){return 0};
  // אפקט הגל בלחיצה: הגרסה המעוצבת דורשת תוכנית ציור של כרטיס המסך (RuntimeShader), ולכן משתמשים בגרסה הפשוטה (עיגול מתרחב)
  {const rc=vm.cls('Landroid/graphics/drawable/RippleDrawable;'),k=Object.keys(rc.m).find(x=>x.startsWith('drawPatterned(')),ks=Object.keys(rc.m).find(x=>x.startsWith('drawSolid('));if(k&&ks)rc.m[k].hk=a=>{vm.callM(rc.m[ks],a)}}
+ AOSP.initTypeface&&A.run(()=>AOSP.initTypeface());
  const RP=LIB['Landroid/content/res/Resources;'].prototype;
  RP.getDrawableInflater=function(){return this.$infl||(this.$infl=A.NW('Landroid/graphics/drawable/DrawableInflater;','(Landroid/content/res/Resources;Ljava/lang/ClassLoader;)',[this,null]))};
  A.ctx=typeof host.topActivity=='function'?host.topActivity():host.topActivity||host.curCtx};
@@ -100,4 +101,11 @@ A.tap=(v,x,y)=>{const t=BigInt(Date.now());const a=A.touch(v,0,x,y,t),b=A.touch(
 // לחיצה על משטח הציור עוברת לרכיב, ואחריה ציור מחדש
 A.clickable=(v,el)=>{el.style.cursor='pointer';el.onclick=ev=>{const r=el.getBoundingClientRect();const x=(ev.clientX-r.left)*el.width/r.width,y=(ev.clientY-r.top)*el.height/r.height;
  A.lastTap=A.run(()=>JSON.stringify(A.tap(v,x,y)));A.run(()=>A.paint1(v,el))}};
+// מסך של האפליקציה עצמה: קובץ הפריסה שלה נבנה על ידי LayoutInflater המקורי
+A.inflate=name=>{const inf=A.infl||(A.infl=A.NW('Lcom/android/internal/policy/PhoneLayoutInflater;','(Landroid/content/Context;)',[A.ctx]));
+ const p=new XmlParserL(vm.P.xml('res/layout/'+name+'.xml'));return A.CM(inf,'inflate(Lorg/xmlpull/v1/XmlPullParser;Landroid/view/ViewGroup;Z)Landroid/view/View;',[p,null,false])};
+A.screen=async(name,w=360)=>{document.getElementById('aospout')?.remove();A.shown=[];A.NH={};const t0=performance.now();
+ const r=A.run(()=>{A.root=A.inflate(name);return A.show(A.root,w)});const ms=Math.round(performance.now()-t0);await Promise.all(A.pending);await new Promise(r=>setTimeout(r,200));return[r,ms+' אלפיות']};
+// סיבת השגיאה העמוקה ביותר, כולל שגיאת הדפדפן המקורית
+A.cause=()=>{let o=A.err&&A.err.o;for(let i=0;i<8&&o;i++){if(o.$js)break;const c=vm.call(o,'getCause',[]);if(!c||c===o)break;o=c}return o?txt(vm.call(o,'toString',[]))+(o.$js?' '+String(o.$js.stack).slice(0,400):''):''};
 return A})();
