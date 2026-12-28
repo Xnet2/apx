@@ -199,7 +199,7 @@ const host={
    if(!P.mainActivity)throw new Error('לא נמצא מסך ראשי (Activity) באפליקציה');
    await this.maybeSql();
    // מצב ניסיוני: רכיבי המסך המקוריים של אנדרואיד
-   if(window.AOSP&&AOSP.ON())await AOSP.fetchFramework('aosp/framework.zip',s=>{const p=box.querySelector('p');if(p)p.textContent=s});
+   if(window.AOSP&&AOSP.ON())await AOSP.fetchFramework('aosp/framework.zip?v=20261229',s=>{const p=box.querySelector('p');if(p)p.textContent=s});
    // אפליקציות Jetpack Compose: נתמכות (ציור דרך שכבות, טקסט, מגע והקלדה). הפתיחה הראשונה איטית יותר
    const compose=P.dex.some(d=>d.classNames().some(c=>c.startsWith('Landroidx/compose/ui/platform/')));
    if(compose)this.log('I','','האפליקציה בנויה ב-Jetpack Compose. הפתיחה הראשונה עשויה לקחת כמה שניות.');

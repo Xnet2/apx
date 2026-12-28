@@ -368,7 +368,12 @@ class VM{
   if(n=='wait'){this.sleep(30);return}
   if(n=='notify'||n=='notifyAll')return;
   if(n=='finalize')return;
-  if(n=='clone'){if(o.$c){const c={$c:o.$c,f:{...o.f},id:++this.ids};if(o.$b)c.$b=Object.assign(Object.create(Object.getPrototypeOf(o.$b)),o.$b);return c}}
+  if(n=='clone'){
+   // עותק של אובייקט מערכת (ArrayList, HashMap...): גם האוסף הפנימי מועתק, כדי ששינוי באחד לא ישפיע על השני
+   const lib=b=>{const c=Object.assign(Object.create(Object.getPrototypeOf(b)),b);delete c.id;for(const k of Object.keys(c)){const v=c[k];if(k[0]=='$')continue;
+    if(Array.isArray(v)){c[k]=v.slice();if(v.$t)c[k].$t=v.$t}else if(v instanceof Map)c[k]=new Map([...v].map(([x,y])=>[x,Array.isArray(y)?y.slice():y]));else if(v instanceof Set)c[k]=new Set(v);else if((k=='_h'||k=='h')&&v)c[k]=lib(v)}return c};
+   const ap=o.$c?o:o.$app;if(ap&&ap.$c){const c={$c:ap.$c,f:{...ap.f},id:++this.ids};if(ap.$b){c.$b=lib(ap.$b);c.$b.$app=c}return c}
+   if(o&&typeof o=='object'&&typeof o.$init=='function')return lib(o)}
   if(n=='ordinal'&&o.f&&'$ordinal'in o.f)return o.f.$ordinal;
   if(soft)return NOPE;
   this.report(jname(this.typeOf(o)||mr.cls)+'.'+n+'()');

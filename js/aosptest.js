@@ -45,6 +45,11 @@ A.base=()=>{const full=()=>A.rect(0,0,host.W||360,host.H||740);
  A.drawable=x=>{if(x.t>=0x1c&&x.t<=0x1f)return A.NW('Landroid/graphics/drawable/ColorDrawable;','(I)',[x.d|0]);
   if(x.t==3&&/\.xml$/.test(x.s)){const root=vm.P.xml(x.s);if(!root)return null;const p=new XmlParserL(root);
    const res=vm.call(A.ctx,'getResources',[]);return A.ST('Landroid/graphics/drawable/Drawable;','createFromXml(Landroid/content/res/Resources;Lorg/xmlpull/v1/XmlPullParser;Landroid/content/res/Resources$Theme;)Landroid/graphics/drawable/Drawable;',[res,p,null])}
+  // תמונה רגילה (png / webp / jpg): מפוענחת דרך ImageDecoder המקורי
+  if(x.t==3&&/\.(png|webp|jpe?g|gif)$/i.test(x.s)){try{const ID='Landroid/graphics/ImageDecoder;',SR='Landroid/graphics/ImageDecoder$Source;',res=vm.call(A.ctx,'getResources',[]);
+   const q=(x.s.match(/-(l|m|h|xh|xxh|xxxh|tv)dpi/)||[])[1],den={l:120,m:160,h:240,xh:320,xxh:480,xxxh:640,tv:213}[q]||160;
+   const by=vm.P.bytes(x.s);if(!by)return null;const is=new InS();is.$init({$bytes:by});const src=A.ST(ID,'createSource(Landroid/content/res/Resources;Ljava/io/InputStream;I)'+SR,[res,is,den]);
+   return A.ST(ID,'decodeDrawable('+SR+')Landroid/graphics/drawable/Drawable;',[src])}catch(e){A.err=e}}
   A.missDrawable=(A.missDrawable||[]).concat(x.s||x.t);return null};
  // תמונות המערכת נכללו רק ברזולוציה אחת (xhdpi); בקשה לרזולוציה אחרת מקבלת אותה
  if(!vm.P.bytes.$aosp){const ob=vm.P.bytes;vm.P.bytes=n=>ob(n)||(/^res\/drawable-[a-z]*dpi-v4\//.test(n)?ob(n.replace(/^res\/drawable-[a-z]*dpi-v4\//,'res/drawable-xhdpi-v4/')):null);vm.P.bytes.$aosp=1}
@@ -61,9 +66,22 @@ A.base=()=>{const full=()=>A.rect(0,0,host.W||360,host.H||740);
  TA.extractThemeAttrs=function(){return null};TA.getChangingConfigurations=function(){return 0};
  // אפקט הגל בלחיצה: הגרסה המעוצבת דורשת תוכנית ציור של כרטיס המסך (RuntimeShader), ולכן משתמשים בגרסה הפשוטה (עיגול מתרחב)
  {const rc=vm.cls('Landroid/graphics/drawable/RippleDrawable;'),k=Object.keys(rc.m).find(x=>x.startsWith('drawPatterned(')),ks=Object.keys(rc.m).find(x=>x.startsWith('drawSolid('));if(k&&ks)rc.m[k].hk=a=>{vm.callM(rc.m[ks],a)}}
+ // מהירות האנימציות: באנדרואיד מגיעה משירות החלונות, שלא קיים כאן (בלי זה היא 0 וכל האנימציות נדלגות)
+ {const VA='Landroid/animation/ValueAnimator;',m=vm.cls(VA).m['setDurationScale(F)V'];if(m)m.hk=()=>{};vm.clinit(VA);vm.S[VA].sDurationScale=1}
+ // פעולות שנדחו (post / postDelayed): מיידיות רצות בפריים הבא, והשאר אחרי הזמן שביקשו; אפשר לבטל אותן
+ {const Q=vm.cls('Landroid/view/HandlerActionQueue;').m,kick=()=>{for(const h of A.hosts)h.kick(true)};
+  const add=(q,r,d)=>{d=Number(d||0);if(d<=0){(q.$now=q.$now||[]).push(r);kick();return}const m=vm,e={r};(q.$later=q.$later||new Set()).add(e);e.id=setTimeout(()=>{q.$later.delete(e);if(vm!==m)return;vm.safe(()=>vm.call(r,'run',[]));kick()},d)};
+  Q['post(Ljava/lang/Runnable;)V'].hk=a=>add(a[0],a[1],0);Q['postDelayed(Ljava/lang/Runnable;J)V'].hk=a=>add(a[0],a[1],a[2]);
+  Q['removeCallbacks(Ljava/lang/Runnable;)V'].hk=a=>{const q=a[0];if(q.$now)q.$now=q.$now.filter(r=>r!==a[1]);for(const e of q.$later||[])if(e.r===a[1]){clearTimeout(e.id);q.$later.delete(e)}}}
+ // שעת הציור: אנימציות מהסוג הישן (startAnimation) מחשבות לפיה את ההתקדמות
+ {const m=vm.cls('Landroid/view/View;').m['getDrawingTime()J'];if(m)m.hk=()=>BigInt(LIB['Landroid/os/SystemClock;'].uptimeMillis())}
+ // המסך של האפליקציה מוצג תמיד (אין כאן חלון של אנדרואיד שיכול לענות על השאלה)
+ {const m=vm.cls('Landroid/view/View;').m['getWindowVisibility()I'];if(m)m.hk=()=>0}
+ // הרכיבים מחוברים למסך: בלי זה רשימות מתעלמות מלחיצות
+ {const m=vm.cls('Landroid/view/View;').m['isAttachedToWindow()Z'];if(m)m.hk=a=>{let v=a[0];for(let i=0;v&&v.f&&i<200;i++){for(const h of A.hosts)if(h.root===v)return 1;v=v.f.mParent}return 0}}
  AOSP.initTypeface&&A.run(()=>AOSP.initTypeface());
  const RP=LIB['Landroid/content/res/Resources;'].prototype;
- RP.getDrawableInflater=function(){return this.$infl||(this.$infl=A.NW('Landroid/graphics/drawable/DrawableInflater;','(Landroid/content/res/Resources;Ljava/lang/ClassLoader;)',[this,null]))};
+ RP.getDrawableInflater=function(){return this.$infl||(this.$infl=A.NW('Landroid/graphics/drawable/DrawableInflater;','(Landroid/content/res/Resources;Ljava/lang/ClassLoader;)',[this,vm.call(A.ctx,'getClassLoader',[])]))};
  A.ctx=typeof host.topActivity=='function'?host.topActivity():host.topActivity||host.curCtx};
 A.tryNew=(cn,...more)=>{try{A.last=A.NW(cn,'(Landroid/content/Context;)',[A.ctx,...more]);return'נוצר'}catch(e){A.err=e;return A.ERR(e)}};
 // קריאה לשיטה לפי חתימה מלאה, עם חיפוש במעלה ההורשה
@@ -92,7 +110,7 @@ A.demo=async(items=A.items,w=320)=>{document.getElementById('aospout')?.remove()
 A.setup=async(dex='/test-apk/aosp4.dex')=>{A.resZip='/test-apk/fwres.zip';const b=await A.boot(dex,'/test-apk/fw.arsc');RS.setTheme(RS.themeId);A.base();return b};
 // מגע: אירועי לחיצה ושחרור עוברים דרך dispatchTouchEvent המקורי
 // הרכיבים לא מחוברים לחלון אמיתי, ולכן פעולות שנדחו (post) נשמרות בתור של כל רכיב; מריצים אותן מכאן
-A.flush=v=>{let n=0;const rq=v.f&&v.f.mRunQueue;if(rq&&rq.f.mCount>0){const acts=rq.f.mActions,c=rq.f.mCount;rq.f.mCount=0;
+A.flush=v=>{let n=0;const rq=v.f&&v.f.mRunQueue;if(rq&&rq.$now&&rq.$now.length){const l=rq.$now;rq.$now=[];for(const r of l){vm.safe(()=>vm.call(r,'run',[]));n++}}if(rq&&rq.f.mCount>0){const acts=rq.f.mActions,c=rq.f.mCount;rq.f.mCount=0;
   for(let i=0;i<c;i++){const ha=acts[i];acts[i]=null;if(ha){vm.call(ha.f.action,'run',[]);n++}}}
  let k=0;try{k=A.CM(v,'getChildCount()I')}catch(e){}for(let i=0;i<k;i++)n+=A.flush(A.CM(v,'getChildAt(I)Landroid/view/View;',[i]));return n};
 A.touch=(v,action,x,y,down)=>{const ME='Landroid/view/MotionEvent;';const e=A.ST(ME,'obtain(JJIFFI)'+ME,[down,BigInt(Date.now()),action,x,y,0]);
@@ -119,7 +137,7 @@ A.fetchFramework=async(url,onStep)=>{if(A.fz)return A.fz;onStep&&onStep('מור�
  A.dexBuf=await z.buf('classes.dex');A.arscBuf=await z.buf('resources.arsc');A.fz=z;return z};
 // שלב 'לפני ציור' של אנדרואיד: בלי חלון אמיתי כל רכיב שומר את המאזינים אצלו, ולכן מפעילים אותם כאן
 // (למשל תיבת טקסט שמיישרת את הרמז לימין בעברית)
-A.preDraw=v=>{const o=v.f&&v.f.mFloatingTreeObserver;if(o)A.CM(o,'dispatchOnPreDraw()Z');const ch=v.f&&v.f.mChildren;if(ch)for(let i=0;i<v.f.mChildrenCount;i++)if(ch[i])A.preDraw(ch[i])};
+A.preDraw=v=>{const o=v.f&&v.f.mFloatingTreeObserver;if(o)A.CM(o,'dispatchOnPreDraw()Z');if(v.f&&v.f.mCurrentAnimation)A.moving=true;const ch=v.f&&v.f.mChildren;if(ch)for(let i=0;i<v.f.mChildrenCount;i++)if(ch[i])A.preDraw(ch[i])};
 // מחלקות שנשארות בגרסה של המריץ, כי הן מחוברות לדף עצמו (הודעה קופצת מוצגת מעל הטלפון)
 A.KEEP=new RegExp('^Landroid/widget/Toast[;$]');
 // התקנה בתוך מכונה חדשה (סינכרוני); נקרא מיד אחרי יצירת המכונה ולפני שקוד האפליקציה רץ
@@ -167,14 +185,16 @@ A.hostMode=()=>{if(A.hostReady)return;A.hostReady=1;const V=LIB['Landroid/view/V
   findViewById(id){if(!this.root)return null;try{return A.CM(this.root,'findViewById(I)Landroid/view/View;',[id])}catch(e){return null}}
   kick(force){if(force)this.force=true;if(this.raf)return;this.raf=requestAnimationFrame(()=>{this.raf=0;this.frame()})}
   frame(){if(!this.root||!this.el.isConnected)return;const w=Math.round(this.el.clientWidth),h=Math.round(this.el.clientHeight);if(!w||!h)return;
-   const dpr=window.devicePixelRatio||1,cv=this.cv;
+   const dpr=window.devicePixelRatio||1,cv=this.cv;cv.$dpr=dpr;let again=false;
    vm.safe(()=>{A.flush(this.root);
-    const sized=w!=this.w||h!=this.h;if(sized||A.CM(this.root,'isLayoutRequested()Z')){this.w=w;this.h=h;A.CM(this.root,'measure(II)V',[(1<<30)|w,(1<<30)|h]);A.CM(this.root,'layout(IIII)V',[0,0,w,h])}
-    A.preDraw(this.root);
+    const sized=w!=this.w||h!=this.h;if(sized||A.CM(this.root,'isLayoutRequested()Z')){this.w=w;this.h=h;A.CM(this.root,'measure(II)V',[(1<<30)|w,(1<<30)|h]);A.CM(this.root,'layout(IIII)V',[0,0,w,h]);
+     // הודעה לרכיבים שהם מוצגים על המסך; בלעדיה הם מדלגים על אנימציות
+     A.CM(this.root,'dispatchVisibilityAggregated(Z)Z',[1])}
+    A.moving=false;A.preDraw(this.root);if(A.moving)this.force=again=true;
     if(sized||this.force||vm.steps!==this.lastSteps){this.force=false;
      if(cv.width!=Math.round(w*dpr)||cv.height!=Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);cv.style.width=w+'px';cv.style.height=h+'px'}
      const x=cv.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);const c=A.canvasOn(cv);x.setTransform(dpr,0,0,dpr,0,0);
-     A.CM(this.root,'draw(Landroid/graphics/Canvas;)V',[c]);this.lastSteps=vm.steps}});
+     A.CM(this.root,'draw(Landroid/graphics/Canvas;)V',[c]);this.lastSteps=vm.steps}});if(again)this.kick(true);
    // קוד האפליקציה ממשיך לרוץ (טיימרים, אנימציות): בודקים שוב בעוד רגע
    clearTimeout(this.tm);this.tm=setTimeout(()=>{if(vm.steps!==this.lastSteps)this.kick()},120)}
  }
@@ -193,7 +213,13 @@ A.hostMode=()=>{if(A.hostReady)return;A.hostReady=1;const V=LIB['Landroid/view/V
  // LayoutInflater של האפליקציה: גם הוא המקורי, כדי שרכיבים שהיא בונה בעצמה יתאימו לעץ
  CP.getSystemService=function(n){const k=n&&n.d?n.d:txt(n);if(A.ON()&&(k=='layout_inflater'||k=='Landroid/view/LayoutInflater;'))return A.inflater(this.$J||this);return gss.call(this,n)};
  AP.getLayoutInflater=function(){return A.inflater(this.$J)};
- const RP=LIB['Landroid/content/res/Resources;'].prototype,gl=RP.getLayout;
+ const RP=LIB['Landroid/content/res/Resources;'].prototype,gl=RP.getLayout,gd=RP.getDrawable;
+ // קובצי אנימציה: נקראים על ידי AnimatorInflater / AnimationUtils המקוריים
+ {const noc={getInstance(){return null},put(){},getGeneration(){return 0}},gx=RP.getXml;
+  RP.getAnimatorCache=RP.getStateListAnimatorCache=()=>noc;const xp=(o,id,f)=>{const x=A.ON()&&RS.val({t:1,d:id|0});return x&&x.t==3&&/\.xml$/.test(x.s)?new XmlParserL(vm.P.xml(x.s)):f?f.call(o,id):null};
+  RP.getAnimation=function(id){return xp(this,id,null)};RP.getXml=function(id){return xp(this,id,gx)}}
+ // תמונות שנטענות לפי מזהה (גם מתוך קוד המערכת, למשל תמונת הריבוע של תיבת סימון) הן אובייקטים מקוריים
+ RP.getDrawable=function(id){if(A.ON()){const x=RS.val({t:1,d:id|0}),d=x&&A.drawable(x);if(d)return d}return gd.call(this,id)};
  RP.getLayout=function(id){if(!A.ON())return gl.call(this,id);const x=RS.val({t:1,d:id});if(!x||x.t!=3)return gl.call(this,id);return new XmlParserL(vm.P.xml(x.s))};
 };
 A.inflater=ctx=>{A.infls=A.infls||new Map();let i=A.infls.get(ctx);if(!i){i=A.NW('Lcom/android/internal/policy/PhoneLayoutInflater;','(Landroid/content/Context;)',[ctx]);A.infls.set(ctx,i)}return i};
