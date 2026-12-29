@@ -60,7 +60,9 @@ class Drawable extends JObject{
  setBounds(a,b,c,d){this.bounds=a&&a.left!==undefined?[a.left,a.top,a.right,a.bottom]:[a,b,c,d]}getBounds(){const r=new(LIB['Landroid/graphics/Rect;'])();r.$init(...this.bounds);return r}copyBounds(){return this.getBounds()}
  setAlpha(a){this.alpha=a;this.changed()}getAlpha(){return this.alpha}setColorFilter(c,m){if(typeof c=='number')this.tint=c;else if(c&&c.color!=null)this.tint=c.color;this.changed()}clearColorFilter(){this.tint=null;this.changed()}
  setTint(c){this.tint=c;this.changed()}setTintList(l){this.tint=l?l.getDefaultColor():null;this.changed()}setTintMode(){}mutate(){return this}invalidateSelf(){this.changed()}setCallback(){}getCurrent(){return this}setState(){return false}getState(){return[]}isStateful(){return false}setVisible(){return true}isVisible(){return true}
- getConstantState(){const s=this;return{newDrawable:()=>s}}setDither(){}setFilterBitmap(){}getOpacity(){return-3}jumpToCurrentState(){}setAutoMirrored(){}setLevel(){return true}getLevel(){return 0}
+ getConstantState(){const s=this;return{newDrawable:()=>s.copy(),getChangingConfigurations:()=>0}}
+ // עותק עצמאי: שינוי צבע בעותק לא משנה את המקור
+ copy(){if(this.$app)return this;const n=new this.constructor(),h=n.id;Object.assign(n,this);n.id=h;n.owners=null;n.bounds=this.bounds.slice();if(Array.isArray(this.l))n.l=this.l.map(d=>d&&d.copy?d.copy():d);return n}setDither(){}setFilterBitmap(){}getOpacity(){return-3}jumpToCurrentState(){}setAutoMirrored(){}setLevel(){return true}getLevel(){return 0}
  changed(){if(this.owners)for(const v of this.owners)v.drawableChanged&&v.drawableChanged(this)}
  draw(c){const u=this.url();const[l,t,r,b]=this.bounds;if(u&&c&&c.drawUrl)c.drawUrl(u,l,t,r-l,b-t);else if(c&&c.drawCss)c.drawCss(this,l,t,r-l,b-t)}
  toBitmap(){return null}
@@ -225,7 +227,9 @@ const GLP=class extends LP{$init(r,c){if(r&&r.$spec){super.$init(WRAP,WRAP);this
 let VIEW_IDS=0x00ff0000;
 class View extends JObject{
  constructor(){super();const el=this.el=document.createElement(this.constructor.TAG||'div');el.$v=this;el.className='v '+(this.constructor.CLS||'');this.lp=null;this.parent=null;this.vid=-1;this.tags=null;this.vis=0;this.pad=[0,0,0,0];this.padRel=null;this.bg=null;this.alpha=1;this.enabled=true;this.tf={tx:0,ty:0,sx:1,sy:1,rot:0}}
- $init(ctx,attrs,defStyle){this.ctx=ctx&&(ctx.$b||ctx);if(attrs&&attrs.$xml)this.applyXml(attrs.$xml);this.afterInit&&this.afterInit()}
+ $init(ctx,attrs,defStyle){this.ctx=ctx&&(ctx.$b||ctx);if(attrs&&attrs.$xml)this.applyXml(attrs.$xml);this.afterInit&&this.afterInit();if(this.$app)this.ownDraw()}
+ // רכיב שהאפליקציה מציירת או מטפלת במגע שלו בעצמה, גם כשנוצר בקוד ולא מקובץ עיצוב
+ ownDraw(){if(vm.hasOwn(this.$J,'onDraw'))this.setupCanvas();if(vm.hasOwn(this.$J,'onTouchEvent'))this.bindTouch()}
  get $J(){return this.$app||this}
  // ---- XML ----
  applyXml(x){
@@ -289,7 +293,8 @@ class View extends JObject{
  requestFocus(){const i=this.el.querySelector('input,textarea')||this.el;try{i.focus({preventScroll:true})}catch(e){}return true}clearFocus(){this.el.querySelector('input,textarea')?.blur()}hasFocus(){return this.el.contains(document.activeElement)}isFocused(){return this.hasFocus()}requestFocusFromTouch(){return this.requestFocus()}
  setMinimumHeight(h){this.el.style.minHeight=px(h)}setMinimumWidth(w){this.el.style.minWidth=px(w)}getMinimumHeight(){return parseFloat(this.el.style.minHeight)||0}getMinimumWidth(){return parseFloat(this.el.style.minWidth)||0}
  setContentDescription(d){this.el.title=d?txt(d):''}getContentDescription(){return this.el.title||null}setTooltipText(){}
- setLayoutDirection(d){this.el.dir=d==1?'rtl':d==0?'ltr':''}getLayoutDirection(){return getComputedStyle(this.el).direction=='rtl'?1:0}setTextDirection(){}setTextAlignment(a){}
+ // כמו באנדרואיד: אפליקציה שלא מצהירה על תמיכה בימין לשמאל נשארת בפריסה משמאל לימין
+ setLayoutDirection(d){if(!isRtl())return;this.el.dir=d==1?'rtl':d==0?'ltr':''}getLayoutDirection(){return getComputedStyle(this.el).direction=='rtl'?1:0}setTextDirection(){}setTextAlignment(a){}
  setSystemUiVisibility(){}getSystemUiVisibility(){return 0}setOnSystemUiVisibilityChangeListener(){}setFitsSystemWindows(){}setKeepScreenOn(){}setImportantForAccessibility(){}setAccessibilityDelegate(){}setDrawingCacheEnabled(){}setLayerType(){}setWillNotDraw(){}setScrollContainer(){}setVerticalScrollBarEnabled(){}setHorizontalScrollBarEnabled(){}setOverScrollMode(){}setNestedScrollingEnabled(){}setScrollBarStyle(){}setSaveEnabled(){}setDuplicateParentStateEnabled(){}setLabelFor(){}setNextFocusDownId(){}setOnApplyWindowInsetsListener(){}setAutofillHints(){}setImportantForAutofill(){}setTransitionName(){}setHorizontalFadingEdgeEnabled(){}setVerticalFadingEdgeEnabled(){}setFadingEdgeLength(){}
  // ---- מידות ----
  getWidth(){return Math.round(this.el.offsetWidth)}getHeight(){return Math.round(this.el.offsetHeight)}getMeasuredWidth(){return this.mw??this.getWidth()}getMeasuredHeight(){return this.mh??this.getHeight()}getMeasuredState(){return 0}
@@ -297,10 +302,11 @@ class View extends JObject{
  getLocationOnScreen(a){const r=this.el.getBoundingClientRect(),p=host.screenRect();a[0]=Math.round(r.left-p.left);a[1]=Math.round(r.top-p.top)}getLocationInWindow(a){this.getLocationOnScreen(a)}
  getGlobalVisibleRect(r){const b=this.el.getBoundingClientRect(),p=host.screenRect();if(r)r.$init(b.left-p.left,b.top-p.top,b.right-p.left,b.bottom-p.top);return true}getHitRect(r){r.$init(this.getLeft(),this.getTop(),this.getRight(),this.getBottom())}getDrawingRect(r){r.$init(0,0,this.getWidth(),this.getHeight())}getLocalVisibleRect(r){return this.getGlobalVisibleRect(r)}
  measure(ws,hs){const W=MS.getSize(ws),H=MS.getSize(hs),wm=MS.getMode(ws),hm=MS.getMode(hs);if(vm.hasOwn(this.$J,'onMeasure')&&!this.inMeasure){this.inMeasure=true;try{vm.call(this.$J,'onMeasure',[ws,hs])}finally{this.inMeasure=false}if(this.mw!=null)return}
-  const c=this.el.cloneNode(true);const host_=document.getElementById('measure');c.style.position='absolute';c.style.width=wm==MS.EXACTLY?px(W):'auto';c.style.height=hm==MS.EXACTLY?px(H):'auto';if(wm==MS.AT_MOST)c.style.maxWidth=px(W);host_.append(c);this.mw=Math.round(c.offsetWidth);this.mh=Math.round(c.offsetHeight);c.remove()}
+  const c=this.el.cloneNode(true);// מודדים ליד הרכיב עצמו, כדי שהגופן והכיוון יהיו אותם אלה
+  const host_=this.el.isConnected&&this.el.parentElement||document.getElementById('measure');Object.assign(c.style,{position:'absolute',left:'0',top:'0',right:'auto',bottom:'auto',margin:'0',visibility:'hidden'});c.style.width=wm==MS.EXACTLY?px(W):'max-content';c.style.height=hm==MS.EXACTLY?px(H):'auto';if(wm==MS.AT_MOST)c.style.maxWidth=px(W);host_.append(c);{const q=getComputedStyle(c),up=(v,o)=>{v=parseFloat(v);return v>0?Math.ceil(v-.01):Math.round(o)};this.mw=up(q.width,c.offsetWidth);this.mh=up(q.height,c.offsetHeight)}c.remove()}
  onMeasure(ws,hs){this.setMeasuredDimension(MS.getSize(ws)||this.getWidth(),MS.getSize(hs)||this.getHeight())}
  setMeasuredDimension(w,h){this.mw=w;this.mh=h}
- layout(l,t,r,b){if(this.parent&&this.parent.kind=='abs'){const s=this.el.style;s.left=px(l);s.top=px(t);s.width=px(r-l);s.height=px(b-t)}}
+ layout(l,t,r,b){if(this.parent&&(this.parent.kind=='abs'||this.parent.ownLay)){const s=this.el.style;s.left=px(l);s.top=px(t);s.width=px(r-l);s.height=px(b-t)}}
  requestLayout(){host.relayoutSoon()}forceLayout(){}isLaidOut(){return this.el.isConnected}isAttachedToWindow(){return this.el.isConnected}isInLayout(){return false}
  invalidate(){if(this.canvasView)this.scheduleDraw()}postInvalidate(){this.invalidate()}postInvalidateOnAnimation(){this.invalidate()}invalidateOutline(){}
  post(r){setTimeout(()=>vm.safe(()=>vm.call(r,'run')),0);return true}postDelayed(r,ms){const t=setTimeout(()=>vm.safe(()=>vm.call(r,'run')),ms);(this.posted||(this.posted=new Map())).set(r,t);return true}postOnAnimation(r){requestAnimationFrame(()=>vm.safe(()=>vm.call(r,'run')))}
@@ -383,6 +389,8 @@ class MotionEvent extends JObject{set(a,x,y,rx,ry){this.a=a;this.x=x;this.y=y;th
 Object.assign(MotionEvent,{ACTION_DOWN:0,ACTION_UP:1,ACTION_MOVE:2,ACTION_CANCEL:3,ACTION_OUTSIDE:4,ACTION_POINTER_DOWN:5,ACTION_POINTER_UP:6,ACTION_MASK:255,ACTION_HOVER_MOVE:7,ACTION_SCROLL:8});
 def('android.view.MotionEvent',MotionEvent);
 // ---------- ViewGroup ----------
+// המחלקה של האפליקציה יורשת ישירות מ-ViewGroup (ולא מפריסה מוכנה)
+const plainGroup=c=>{while(c&&c.sup&&vm.cls(c.sup))c=vm.cls(c.sup);return!!c&&c.sup=='Landroid/view/ViewGroup;'};
 class ViewGroup extends View{
  constructor(){super();this.kids=[];this.kind=this.constructor.KIND||'frame';this.el.classList.add('k-'+this.kind)}
  addView(v,a,b){
@@ -399,6 +407,14 @@ class ViewGroup extends View{
   if(this.hierL)vm.safe(()=>vm.call(this.hierL,'onChildViewAdded',[this.$J,v.$J]));
   host.relayoutSoon();
  }
+ // פריסה שהאפליקציה כתבה בעצמה (ViewGroup עם onMeasure ו-onLayout): מריצים אותה וממקמים את הילדים לפיה
+ tickOwn(){if(this.ownLay===undefined)this.ownLay=!!this.$app&&!this.composeHost&&plainGroup(this.$app.$c)&&vm.hasOwn(this.$J,'onLayout');if(this.ownLay&&!this.composeHost)this.layoutOwn()}
+ layoutOwn(){const e=this.el,pe=e.parentElement;if(!e.isConnected||!pe||!pe.clientWidth)return;const lp=this.lp||{width:MATCH,height:WRAP},pc=getComputedStyle(pe),AW=pe.clientWidth-parseFloat(pc.paddingLeft)-parseFloat(pc.paddingRight);
+  const wrapW=lp.width==WRAP,W=wrapW?Math.floor(AW):e.clientWidth,H=lp.height>0?lp.height:lp.height==MATCH?e.clientHeight:0;
+  const key=[W,H,...this.kids.map(k=>[k.vis,k.lp&&k.lp.width,k.lp&&k.lp.height,k.pad,k.el.innerHTML].join())].join('|');if(key===this.ownKey||!W)return;this.ownKey=key;
+  for(const k of this.kids){k.el.style.position='absolute';k.el.style.margin='0'}
+  vm.safe(()=>{this.mw=this.mh=null;if(vm.hasOwn(this.$J,'onMeasure'))vm.call(this.$J,'measure',[MS.makeMeasureSpec(W,wrapW?MS.AT_MOST:MS.EXACTLY),MS.makeMeasureSpec(H,H?MS.EXACTLY:0)]);
+   const w=Math.round(this.mw??W),h=Math.round(this.mh??(H||e.clientHeight));if(wrapW)e.style.width=px(w);if(!H)e.style.height=px(h);vm.call(this.$J,'onLayout',[true,0,0,w,h])})}
  addViewInLayout(v,i,lp){this.addView(v,i,lp);return true}attachViewToParent(v,i,lp){this.addView(v,i,lp)}
  inner(){return this.el}
  defW(){return this.kind=='linear'&&this.orient==0?WRAP:MATCH}
@@ -517,7 +533,7 @@ class ViewGroup extends View{
   }
   for(const v of kids){const p=R(v);if(!p)continue;v.el.style.left=px(pl+p.x);v.el.style.top=px(pt+p.y-mn)}
  }
- tick(){super.tick();this.solve()}
+ tick(){super.tick();this.solve&&this.solve();this.tickOwn()}
  dispatchSetPressed(){}childDrawableStateChanged(){}
 }
 ViewGroup.KIND='frame';ViewGroup.LP=LP;Object.assign(ViewGroup,{FOCUS_BLOCK_DESCENDANTS:0x60000,FOCUS_AFTER_DESCENDANTS:0x40000,FOCUS_BEFORE_DESCENDANTS:0x20000,getChildMeasureSpec:(s,p,d)=>d>=0?MS.makeMeasureSpec(d,MS.EXACTLY):s});
@@ -604,15 +620,18 @@ class TextViewL extends View{
   if(x.has('height')){const h=x.dim('height');if(h>0)this.setHeight(h)}if(x.has('width')){const w=x.dim('width');if(w>0)this.el.style.minWidth=px(w)}
  }
  setText(t,a){if(typeof t=='number'&&!(t instanceof Object))t=RS.strId(t)??'';if(t!=null&&typeof t=='object'){if(Array.isArray(t)&&t.$t=='C')t=valueCtor('Ljava/lang/String;',{proto:{sig:'([C'}},[t,a,arguments[2]]);else if(t.$spanned)return this.setSpanned(t);else t=txt(t)}const old=this.text;this.text=t==null?'':String(t);this.render();if(old!==this.text)this.fireWatch(old)}
- setSpanned(sp){this.text=sp.toString();this.t.innerHTML='';this.t.append(sp.toDom());this.el.classList.toggle('empty',!this.text)}
- render(){if(this.htmlNode){this.htmlNode=null}const s=this.hint&&!this.text;this.t.textContent=s?this.hint:this.text;this.t.classList.toggle('hint',!!s);this.el.classList.toggle('empty',!this.text&&!this.hint)}
+ setSpanned(sp){this.text=sp.toString();this.t.innerHTML='';this.t.append(sp.toDom());this.bidi();this.el.classList.toggle('empty',!this.text)}
+ // טקסט בלי אף אות (מספרים, סימנים) מקבל את כיוון הפריסה ולא את כיוון הטקסט
+ bidi(){this.t.style.unicodeBidi=/\p{L}/u.test(this.t.textContent)?'':'normal'}
+ render(){if(this.htmlNode){this.htmlNode=null}const s=this.hint&&!this.text;this.t.textContent=s?this.hint:this.text;this.bidi();this.t.classList.toggle('hint',!!s);this.el.classList.toggle('empty',!this.text&&!this.hint)}
  fireWatch(old){if(!this.watchers.length||this.inWatch)return;this.inWatch=true;try{for(const w of this.watchers){vm.call(w,'beforeTextChanged',[old,0,old.length,this.text.length])}for(const w of this.watchers)vm.call(w,'onTextChanged',[this.text,0,old.length,this.text.length]);for(const w of this.watchers)vm.call(w,'afterTextChanged',[editable(this)])}finally{this.inWatch=false}}
  getText(){return this.text}length(){return this.text.length}append(t){this.setText(this.text+txt(t))}
  setHint(h){this.hint=typeof h=='number'?RS.strId(h):h==null?null:txt(h);this.render()}getHint(){return this.hint??null}setHintTextColor(c){this.hintColor=typeof c=='number'?colorCss(c):c&&c.getDefaultColor?colorCss(c.getDefaultColor()):null;this.el.style.setProperty('--hint',this.hintColor)}
  setTextColor(c){if(c&&typeof c=='object')c=c.getDefaultColor();this.color=c;this.t.style.color=colorCss(c)}getCurrentTextColor(){return this.color??0xff212121|0}getTextColors(){return ColorStateListL.valueOf(this.getCurrentTextColor())}
  setTextSize(u,s){if(s===undefined){s=u;u=2}this.size=u==0?s:u==1?s:u==2?s:u==3?s*1.33:s;this.t.style.fontSize=px(this.size)}getTextSize(){return this.size}
  setTypeface(tf,st){const t=tf||{};const sty=st??t.style??0;this.t.style.fontWeight=sty&1||t.bold?'bold':t.w?t.w:'';this.t.style.fontStyle=sty&2?'italic':'';this.t.style.fontFamily=t.fam||'';this.tf_=tf}getTypeface(){return this.tf_||TYPEFACE.DEFAULT}
- setGravity(g){this.grav=g;const h=hg(g),v=vg(g),s=this.el.style;s.justifyContent=v&&v!='stretch'?v:'';this.t.style.textAlign=h=='center'?'center':h=='flex-end'?'end':h=='flex-start'?'start':'';s.alignItems=h&&h!='stretch'?h:''}getGravity(){return this.grav}
+ setGravity(g){this.grav=g;const h=hg(g),v=vg(g),s=this.el.style;s.justifyContent=v&&v!='stretch'?v:'';// התחלה וסוף נקבעים לפי כיוון הטקסט עצמו; שמאל וימין הם מוחלטים
+  const r=g&0x800000,k=g&7;this.t.style.textAlign=h=='center'?'center':k==3?(r?'start':'left'):k==5?(r?'end':'right'):'';s.alignItems=h=='center'?h:''}getGravity(){return this.grav}
  setSingleLine(b=true){this.t.classList.toggle('one',!!b)}setMaxLines(n){this.t.style.webkitLineClamp=n>0&&n<1000?n:'';this.t.classList.toggle('clamp',n>0&&n<1000);if(n==1)this.t.classList.add('one')}setLines(n){this.setMaxLines(n);this.el.style.minHeight=n>0?(n*1.25)+'em':''}setMinLines(n){this.el.style.minHeight=(n*1.25)+'em'}getLineCount(){return Math.max(1,Math.round(this.t.offsetHeight/(this.size*1.25)))}getMaxLines(){return parseInt(this.t.style.webkitLineClamp)||-1}
  setEllipsize(e){this.t.classList.toggle('ell',!!e)}setAllCaps(b){this.t.style.textTransform=b?'uppercase':''}setLineSpacing(a,m){this.t.style.lineHeight=a?'calc('+(1.2*(m||1)).toFixed(2)+'em + '+px(a)+')':(1.2*(m||1)).toFixed(2)}setLetterSpacing(s){this.t.style.letterSpacing=s+'em'}setIncludeFontPadding(){}setShadowLayer(r,dx,dy,c){this.t.style.textShadow=px(dx)+' '+px(dy)+' '+px(r)+' '+colorCss(c)}setPaintFlags(f){this.t.style.textDecoration=f&8?'underline':f&16?'line-through':''}getPaintFlags(){return 0}setTextIsSelectable(b){this.el.style.userSelect=b?'text':''}setHorizontallyScrolling(){}setMarqueeRepeatLimit(){}setMaxEms(){}setMinEms(){}setEms(){}setMaxWidth(w){this.el.style.maxWidth=px(w)}setMinWidth(w){this.el.style.minWidth=px(w)}setMaxHeight(h){this.el.style.maxHeight=px(h)}setMinHeight(h){this.el.style.minHeight=px(h)}setWidth(w){this.el.style.width=px(w)}setHeight(h){this.el.style.minHeight=this.el.style.maxHeight=px(h)}setAutoSizeTextTypeWithDefaults(){}setAutoSizeTextTypeUniformWithConfiguration(){}setBreakStrategy(){}setHyphenationFrequency(){}setJustificationMode(){}setFallbackLineSpacing(){}setLineHeight(h){this.t.style.lineHeight=px(h)}setElegantTextHeight(){}setFontFeatureSettings(){}setTextLocale(){}setTextScaleX(){}setCursorVisible(){}setLinksClickable(){}setMovementMethod(){}setHighlightColor(){}setLinkTextColor(){}setAutoLinkMask(){}setTransformationMethod(t){if(t&&t.$pw)this.setInputType&&this.setInputType(129)}setRawInputType(){}setImeOptions(){}setImeActionLabel(){}setPrivateImeOptions(){}setSelectAllOnFocus(){}setShowSoftInputOnFocus(){}setKeyListener(){}setFilters(f){this.filters=f}getFilters(){return this.filters||[]}setSpannableFactory(){}setEditableFactory(){}setTextAppearance(a,b){const id=b??a;const v=RS.val({t:1,d:id});if(v&&v.t=='bag'){const bag=RS.bagAll(id);for(const k in bag){const n=ATTR_ID[k];if(n=='textSize')this.setTextSize(0,RS.dim(bag[k]));if(n=='textColor'){const c=RS.colorInt(bag[k]);this.setTextColor(c)}if(n=='textStyle'){const s=RS.int(bag[k],0);this.t.style.fontWeight=s&1?'bold':''}}}}
  addTextChangedListener(w){this.watchers.push(w)}removeTextChangedListener(w){this.watchers=this.watchers.filter(x=>x!==w)}
@@ -1147,7 +1166,7 @@ class CanvasL extends JObject{
  drawRGB(r,g,b){this.drawColor((0xff<<24|r<<16|g<<8|b)|0)}drawARGB(a,r,g,b){this.drawColor((a<<24|r<<16|g<<8|b)|0)}
  drawPaint(p){PP(p).apply(this.ctx);this.ctx.save();this.ctx.setTransform(1,0,0,1,0,0);this.ctx.fillRect(0,0,this.ctx.canvas.width,this.ctx.canvas.height);this.ctx.restore()}
  drawRect(a,b,c,d,p){if(typeof a=='object'){p=b;[a,b,c,d]=[a.left,a.top,a.right,a.bottom]}this.fs(p,m=>m=='fill'?this.ctx.fillRect(a,b,c-a,d-b):this.ctx.strokeRect(a,b,c-a,d-b))}
- drawRoundRect(a,b,c,d,rx,ry,p){if(typeof a=='object'){p=c;rx=b;[a,b,c,d]=[a.left,a.top,a.right,a.bottom]}const x=this.ctx;x.beginPath();if(x.roundRect)x.roundRect(a,b,c-a,d-b,Math.max(0,Math.min(rx,(c-a)/2,(d-b)/2)));else x.rect(a,b,c-a,d-b);this.fs(p,m=>x[m]())}
+ drawRoundRect(a,b,c,d,rx,ry,p){if(typeof a=='object'){p=d;rx=b;[a,b,c,d]=[a.left,a.top,a.right,a.bottom]}const x=this.ctx;x.beginPath();if(x.roundRect)x.roundRect(a,b,c-a,d-b,Math.max(0,Math.min(rx,(c-a)/2,(d-b)/2)));else x.rect(a,b,c-a,d-b);this.fs(p,m=>x[m]())}
  drawCircle(cx,cy,r,p){const x=this.ctx;x.beginPath();x.arc(cx,cy,Math.max(0,r),0,Math.PI*2);this.fs(p,m=>x[m]())}
  drawOval(a,b,c,d,p){if(typeof a=='object'){p=b;[a,b,c,d]=[a.left,a.top,a.right,a.bottom]}const x=this.ctx;x.beginPath();x.ellipse((a+c)/2,(b+d)/2,Math.abs(c-a)/2,Math.abs(d-b)/2,0,0,Math.PI*2);this.fs(p,m=>x[m]())}
  drawArc(a,b,c,d,s,sw,useC,p){if(typeof a=='object'){p=d;useC=c;sw=b;s=a.$s;const r=a;[a,b,c,d]=[r.left,r.top,r.right,r.bottom];s=arguments[1];sw=arguments[2];useC=arguments[3];p=arguments[4]}const x=this.ctx,R=Math.PI/180;x.beginPath();if(useC)x.moveTo((a+c)/2,(b+d)/2);x.ellipse((a+c)/2,(b+d)/2,Math.abs(c-a)/2,Math.abs(d-b)/2,0,s*R,(s+sw)*R,sw<0);if(useC)x.closePath();this.fs(p,m=>x[m]())}

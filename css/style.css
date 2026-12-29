@@ -84,7 +84,7 @@ main{display:flex;gap:24px;justify-content:center;align-items:flex-start;padding
 .k-grid{display:grid;align-content:start}
 .decor>.v{min-height:0}
 .tv{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;font-size:14px;line-height:1.25}
-.tv>.t{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.tv>.t{unicode-bidi:plaintext;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
 .t.one{white-space:pre;overflow:hidden;text-overflow:ellipsis}
 .t.clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
 .t.ell{overflow:hidden;text-overflow:ellipsis}
