@@ -24,7 +24,7 @@ class JT{constructor(o){this.o=o}}           // חריגת Java שנזרקת
 const PUSH={},YIELD={};
 // עזרי androidx דקים: אם ה-APK כולל אותם, הגרסה שלו רצה (R8 מכניס לתוכם גם קוד אחר של האפליקציה)
 // החלפת מתודה של ה-APK במימוש JS (למשל רשת של OkHttp דרך הדפדפן). מפתח: מחלקה->שם+חתימה
-const DEX_HOOKS=new Map();const hookOf=m=>{if(m.hk===undefined){const cn=(m.cls&&m.cls.name||m.cls)+'->'+m.name;m.hk=DEX_HOOKS.get(cn+m.sig)||DEX_HOOKS.get(cn)||null}return m.hk};
+const DEX_HOOKS=new Map();const hookOf=m=>{if(m.hk===undefined){const cn=(m.cls&&m.cls.name||m.cls)+'->'+m.name;m.hk=DEX_HOOKS.get(cn+m.sig)||DEX_HOOKS.get(cn)||(m.cls&&m.cls.$fill?FILL.hook(m):null)}return m.hk};
 const DEX_WINS=/^androidx\.(tracing\.|collection\.|lifecycle\.(ViewModel|ViewModelStore|ViewModelProvider|AndroidViewModel|ViewModelLazy|ViewModelKt|ViewModelProviders)($|\$)|core\.os\.(TraceCompat|HandlerCompat|LocaleListCompat)|core\.app\.(NotificationManagerCompat|NotificationCompat|ActivityCompat|NotificationChannelCompat)|core\.content\.(ContextCompat|res\.ResourcesCompat|pm\.PackageInfoCompat)|core\.view\.(ViewCompat|WindowCompat)|core\.graphics\.(ColorUtils|drawable\.DrawableCompat)|core\.text\.HtmlCompat)/;
 const TOSTR=new Set(['append','valueOf','print','println','insert','toString']);
 // גודל כל פקודה (ביחידות של 16 ביט)
@@ -297,7 +297,7 @@ class VM{
   const key=mr.name+mr.proto.sig;let m;
   if(kind==4){ // static
    if(this.C[mr.cls]){this.clinit(mr.cls);m=this.findM(this.cls(mr.cls),key);if(!m){const c=this.cls(mr.cls);for(let x=c;x&&!m;x=this.cls(x.sup))m=x.m[key]&&x.m[key].cf?x.m[key]:null}if(m){const hk=hookOf(m);if(hk)return hk(a,th);this.pushFrame(th,m,a);return PUSH}}
-   {const L=LIB[mr.cls];if(!(L&&typeof L[mr.name]=="function")){const sc=this.SH[mr.cls];if(sc){if(!sc.ready){sc.ready=1;sc.lazy()}const sm=sc.m[key];if(sm&&sm.cf){this.shInit(mr.cls);this.pushFrame(th,sm,a);return PUSH}}}}
+   {const L=LIB[mr.cls];if(!(L&&typeof L[mr.name]=="function")){const sc=this.SH[mr.cls];if(sc){if(!sc.ready){sc.ready=1;sc.lazy()}const sm=sc.m[key];if(sm&&(sm.cf||sc.$fill)){this.shInit(mr.cls);const hk=hookOf(sm);if(hk)return hk(a,th);this.pushFrame(th,sm,a);return PUSH}}}}
    return this.libStatic(mr,a);
   }
   const o=a[0];
@@ -361,11 +361,12 @@ class VM{
   if(o.$val){ // new String(...) / new Integer(...) – הערך נקבע בבנאי
    if(n=='<init>'){o.$v=valueCtor(o.$val,mr,a);return}
   }
-  if(o.$stub){if(n!='<init>')this.report(jname(o.$stub)+'.'+n+'()');return this.ret(mr,n=='<init>'?undefined:o[n]&&typeof o[n]=='function'?o[n](...a):this.dflt(mr.proto.ret))}
+  if(o.$stub){if(n!='<init>'&&this.$fill){const r=FILL.virtual(mr,o,a);if(r!==FILL.NO)return r}if(n!='<init>')this.report(jname(o.$stub)+'.'+n+'()');return this.ret(mr,n=='<init>'?undefined:o[n]&&typeof o[n]=='function'?o[n](...a):this.dflt(mr.proto.ret))}
   const fn=n=='<init>'?o.$init:o[n];
   if(typeof fn=='function'&&(n!='toString'||fn!==Object.prototype.toString)){return this.ret(mr,fn.apply(o,a))}
   if(n=='<init>')return;
   const r=this.objM(o,mr,a,true);if(r!==NOPE)return r;
+  if(this.$fill){const r=FILL.virtual(mr,o,a);if(r!==FILL.NO)return r}
   this.report(jname(this.typeOf(o)||mr.cls)+'.'+n+'()');
   return this.ret(mr,this.dflt(mr.proto.ret));
  }

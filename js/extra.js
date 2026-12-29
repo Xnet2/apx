@@ -14,7 +14,7 @@ class ValueAnimL extends JObject{
  val(f){const v=this.vals;if(v.length<2)return v[0]??0;const seg=Math.min(v.length-2,Math.floor(f*(v.length-1))),lf=f*(v.length-1)-seg;const a=v[seg],b=v[seg+1];
   if(this.type=='c'&&typeof a=='number'){let r=0;for(const s of[24,16,8,0]){const x=(a>>>s)&255,y=(b>>>s)&255;r|=Math.round(x+(y-x)*lf)<<s}return r|0}return typeof a=='number'?a+(b-a)*lf:lf<.5?a:b}
  fire(n,args){for(const l of this.ls.slice())vm.safe(()=>vm.call(l,n,args))}
- start(){this.cancel(true);this.running=true;const self=this.$app||this;this.fire('onAnimationStart',[self]);let t0=null,cyc=0;const ease=f=>this.interp&&this.interp.lin?f:(1-Math.cos(f*Math.PI))/2;
+ start(){this.cancel(true);this.running=true;const self=this.$app||this;this.fire('onAnimationStart',[self]);let t0=null,cyc=0;const ip=this.interp&&(this.interp.$app||this.interp);const ease=f=>ip&&ip.$c?Number(vm.call(ip,'getInterpolation',[f])):this.interp&&this.interp.lin?f:(1-Math.cos(f*Math.PI))/2;
   const step=ts=>{if(!this.running)return;if(t0==null)t0=ts+this.dl;if(ts<t0){this.raf=requestAnimationFrame(step);return}let f=this.d>0?(ts-t0)/this.d:1,done=false;
    if(f>=1){if(this.rep==-1||cyc<this.rep){cyc++;t0=ts;f=1;this.fire('onAnimationRepeat',[self])}else{f=1;done=true}}
    let e=ease(Math.min(1,f));if(this.mode==2&&cyc%2==1)e=1-e;this.frac=e;this.v=this.val(e);
@@ -46,6 +46,8 @@ class AnimSetL extends JObject{
 }
 def(['android.animation.AnimatorSet'],AnimSetL);
 def(['android.animation.AnimatorListenerAdapter','android.animation.Animator$AnimatorListener','android.animation.ArgbEvaluator','android.animation.FloatEvaluator','android.animation.IntEvaluator','android.animation.LayoutTransition','android.animation.StateListAnimator','android.animation.Keyframe','android.animation.AnimatorInflater'],class extends JObject{onAnimationStart(){}onAnimationEnd(){}onAnimationCancel(){}onAnimationRepeat(){}evaluate(f,a,b){return typeof a=='number'?a+(b-a)*f:b}enableTransitionType(){}setDuration(){}static ofFloat(){return{}}static getInstance(){return new this()}static loadAnimator(){const a=new ValueAnimL();a.$init();return a}static loadStateListAnimator(){return null}});
+// עקומת תנועה של האפליקציה, מתורגמת לדפדפן לפי דגימות
+const easeCss=i=>{const x=i&&(i.$app||i);if(x&&x.$c)try{const p=[];for(let k=0;k<=24;k++)p.push(Math.round(Number(vm.call(x,'getInterpolation',[k/24]))*1e4)/1e4);return'linear('+p.join(',')+')'}catch(e){}return i&&i.lin?'linear':'ease-in-out'};
 class InterpL extends JObject{$init(){}getInterpolation(f){return f}}
 def(['android.view.animation.LinearInterpolator'],class extends InterpL{get lin(){return true}});
 def(['android.view.animation.AccelerateDecelerateInterpolator','android.view.animation.AccelerateInterpolator','android.view.animation.DecelerateInterpolator','android.view.animation.OvershootInterpolator','android.view.animation.BounceInterpolator','android.view.animation.AnticipateInterpolator','android.view.animation.AnticipateOvershootInterpolator','android.view.animation.CycleInterpolator','android.view.animation.PathInterpolator','androidx.interpolator.view.animation.FastOutSlowInInterpolator','androidx.interpolator.view.animation.FastOutLinearInInterpolator','androidx.interpolator.view.animation.LinearOutSlowInInterpolator','android.view.animation.Interpolator','android.animation.TimeInterpolator','android.view.animation.BaseInterpolator'],InterpL);
@@ -55,7 +57,7 @@ class AnimL extends JObject{
  $init(...a){this.a=a;this.d=300;this.fill=false;this.rep=0;this.off=0;this.mode=1}
  setDuration(d){this.d=d}getDuration(){return this.d}setFillAfter(b){this.fill=b}setFillBefore(){}setFillEnabled(){}setInterpolator(i){this.interp=i}setRepeatCount(n){this.rep=n}setRepeatMode(m){this.mode=m}setStartOffset(o){this.off=o}setAnimationListener(l){this.l=l}cancel(){this.an&&this.an.cancel()}reset(){}hasStarted(){return!!this.an}hasEnded(){return!this.an||this.an.playState=='finished'}setStartTime(){}start(){}startNow(){}initialize(){}scaleCurrentDuration(){}getRepeatCount(){return this.rep}
  kf(){return[{},{}]}
- apply(v){const[a,b]=this.kf(v);const self=this.$app||this;if(this.l)vm.safe(()=>vm.call(this.l,'onAnimationStart',[self]));this.an=v.el.animate([a,b],{duration:Math.max(1,this.d),delay:this.off,iterations:this.rep<0?Infinity:this.rep+1,direction:this.mode==2?'alternate':'normal',fill:this.fill?'forwards':'none',easing:this.interp&&this.interp.lin?'linear':'ease-in-out'});this.an.onfinish=()=>{if(this.l)vm.safe(()=>vm.call(this.l,'onAnimationEnd',[self]))}}
+ apply(v){const[a,b]=this.kf(v);const self=this.$app||this;if(this.l)vm.safe(()=>vm.call(this.l,'onAnimationStart',[self]));this.an=v.el.animate([a,b],{duration:Math.max(1,this.d),delay:this.off,iterations:this.rep<0?Infinity:this.rep+1,direction:this.mode==2?'alternate':'normal',fill:this.fill?'forwards':'none',easing:easeCss(this.interp)});this.an.onfinish=()=>{if(this.l)vm.safe(()=>vm.call(this.l,'onAnimationEnd',[self]))}}
 }
 Object.assign(AnimL,{INFINITE:-1,RESTART:1,REVERSE:2,RELATIVE_TO_SELF:1,RELATIVE_TO_PARENT:2,ABSOLUTE:0});
 def('android.view.animation.Animation',AnimL);
@@ -102,4 +104,4 @@ def('android.bluetooth.BluetoothAdapter',{getDefaultAdapter:()=>null,ACTION_STAT
 def('android.bluetooth.BluetoothManager',{getAdapter:()=>null});
 def('android.view.inputmethod.InputMethodManager',{SHOW_IMPLICIT:1,SHOW_FORCED:2,HIDE_NOT_ALWAYS:2,HIDE_IMPLICIT_ONLY:1,RESULT_SHOWN:2});
 def(['android.view.ContextMenu$ContextMenuInfo','android.widget.AdapterView$AdapterContextMenuInfo'],JObject);
-def('android.view.Gravity',{LEFT:3,RIGHT:5,TOP:48,BOTTOM:80,CENTER:17,CENTER_VERTICAL:16,CENTER_HORIZONTAL:1,START:0x800003,END:0x800005,FILL:0x77,FILL_HORIZONTAL:7,FILL_VERTICAL:0x70,NO_GRAVITY:0,CLIP_VERTICAL:128,CLIP_HORIZONTAL:8,getAbsoluteGravity:(g)=>g,apply:()=>{}});
+def('android.view.Gravity',{LEFT:3,RIGHT:5,TOP:48,BOTTOM:80,CENTER:17,CENTER_VERTICAL:16,CENTER_HORIZONTAL:1,START:0x800003,END:0x800005,FILL:0x77,FILL_HORIZONTAL:7,FILL_VERTICAL:0x70,NO_GRAVITY:0,CLIP_VERTICAL:128,CLIP_HORIZONTAL:8,getAbsoluteGravity:(g)=>g});

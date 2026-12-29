@@ -92,7 +92,7 @@ if(!has('java.io.ObjectStreamField'))def('java.io.ObjectStreamField',class exten
 if(!has('android.util.JsonReader')){
  const JT2=n=>{const E=L('android.util.JsonToken');return E?E[n]:n};
  class JR extends JObject{
-  $init(r){let s='';try{const R=r&&(r.$b||r);if(R&&typeof R.readAll=='function')s=R.readAll();else{const buf=[];let c;while((c=vm.call(r,'read',[]))>=0)buf.push(String.fromCharCode(c));s=buf.join('')}}catch(e){}this.tok=[];this.p=0;this.lenient=false;this.toks(s)}
+  $init(r){let s='';try{const R=r&&(r.$b||r);if(R&&typeof R.text=='function'){s=R.text().slice(R.ti||0);R.ti=R.text().length}else if(R&&typeof R.readAll=='function')s=R.readAll();else{const buf=[];let c;while((c=vm.call(r,'read',[]))>=0)buf.push(String.fromCharCode(c));s=buf.join('')}}catch(e){}this.tok=[];this.p=0;this.lenient=false;this.toks(s)}
   toks(src){let v;try{v=JSON.parse(src)}catch(e){v=null}const T=this.tok;const go=x=>{if(Array.isArray(x)){T.push(['BEGIN_ARRAY']);x.forEach(go);T.push(['END_ARRAY'])}else if(x&&typeof x=='object'){T.push(['BEGIN_OBJECT']);for(const k in x){T.push(['NAME',k]);go(x[k])}T.push(['END_OBJECT'])}else if(typeof x=='string')T.push(['STRING',x]);else if(typeof x=='number')T.push(['NUMBER',x]);else if(typeof x=='boolean')T.push(['BOOLEAN',x]);else T.push(['NULL'])};if(v!==undefined)go(v);T.push(['END_DOCUMENT'])}
   cur(){return this.tok[this.p]||['END_DOCUMENT']}
   exp(t){const c=this.cur();if(c[0]!=t&&!(t=='STRING'&&(c[0]=='NUMBER'||c[0]=='BOOLEAN'))&&!(t=='NUMBER'&&c[0]=='STRING'))vm.thr('Ljava/lang/IllegalStateException;','Expected '+t+' but was '+c[0]);this.p++;return c[1]}
