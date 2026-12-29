@@ -2,7 +2,7 @@
 // הדף נטען בכתובת פנימית, וכל בקשה שלו עוברת דרך shouldInterceptRequest של האפליקציה, כמו באנדרואיד.
 {const W=WebViewL.prototype,HOST=/^(localhost|127\.0\.0\.1|appassets\.androidplatform\.net|.*\.local)$/;const toks=new Map();let cur=null,seq=0;
  const scope=()=>new URL('_wv/',document.baseURI).href;
- let rdy=null;const ready=()=>rdy||(rdy=(async()=>{const g=await navigator.serviceWorker.register('wvsw.js',{scope:'_wv/',updateViaCache:'none'});
+ let rdy=null;const ready=()=>rdy||(rdy=(async()=>{if(!navigator.serviceWorker||window.__apxNoSW)throw new Error('אין תמיכה');const g=await navigator.serviceWorker.register('wvsw.js',{scope:'_wv/',updateViaCache:'none'});
   for(const s of[g.installing,g.waiting])if(s&&s.state!='activated')await new Promise(ok=>{const f=()=>{if(s.state=='activated'||s.state=='redundant')ok()};s.addEventListener('statechange',f);f()});return g})());
  // בקשה מהדף: קוראים לאפליקציה וממירים את התשובה שלה
  const headerMap=h=>{const m=new(LIB['Ljava/util/HashMap;'])();m.$init();for(const k in h||{})m.put(k,h[k]);return m};
@@ -34,15 +34,17 @@
   let r=null;const go=()=>{r=w.intercept((q.origin||w.vorigin)+q.path,q)};if(q.main)vm.safe(go);else try{go()}catch(x){host.log('E','WebView',q.path+': '+(x.message||host.errText&&host.errText(x)||x))}if(r)port.postMessage(r,[r.body]);else port.postMessage({status:404,headers:{'Content-Type':'text/plain'},body:new ArrayBuffer(0)})});
  const olu=W.loadUrl;
  W.loadUrl=function(u,h){const s=txt(u);let U=null;if(/^https?:/i.test(s))try{U=new URL(s)}catch(e){}
-  if(!U||!navigator.serviceWorker||!this.client||!vm.hasOwn(this.client,'shouldInterceptRequest'))return olu.call(this,u);
+  if(!U||!this.client||!vm.hasOwn(this.client,'shouldInterceptRequest'))return olu.call(this,u);
   if(!HOST.test(U.hostname)){let r=null;try{r=vm.call(this.client,'shouldInterceptRequest',[this.$J,request(s,{main:true})])}catch(e){}if(!r)return olu.call(this,u)}
   this.url_=s;this.hist.push(s);this.vorigin=U.origin;this.virt(U)};
  W.virt=function(U){this.bid=this.bid||++vm.ids;window.__apxWV=window.__apxWV||{};window.__apxWV[this.bid]=this;if(this.tok)toks.delete(this.tok);this.tries=(this.tries||0)+1;const tok=this.tok='w'+Date.now().toString(36)+(++seq);toks.set(tok,this);cur=this;const v=vm;
-  ready().then(()=>{if(vm!==v||this.tok!==tok)return;this.cb('onPageStarted',[this.$J,this.url_,null]);this.fr.removeAttribute('srcdoc');this.fr.src=scope()+tok+U.pathname+U.search+U.hash;
+  ready().then(()=>true,()=>false).then(sw=>{if(vm!==v||this.tok!==tok)return;this.cb('onPageStarted',[this.$J,this.url_,null]);this.fr.removeAttribute('srcdoc');
+   if(sw)this.fr.src=scope()+tok+U.pathname+U.search+U.hash;else{this.fr.onload=null;this.fr.src='about:blank';const go=n=>{if(vm!==v||this.tok!==tok)return;if(!this.fr.contentDocument){if(n)setTimeout(()=>go(n-1),50);return}on();this.inline(U)};setTimeout(()=>go(100),30)}
+   const on=()=>{
    this.fr.onload=()=>{let ok=false;try{ok=!!this.fr.contentWindow.__apxTok}catch(e){ok=true}if(ok)this.tries=0;
     // רענון שהדף עשה לעצמו יוצא מהכתובת הפנימית: טוענים אותו שוב דרך המתווך
     if(!ok&&this.tries<3){this.virt(new URL(this.url_));return}
-    this.cb('onPageFinished',[this.$J,this.url_]);if(this.chrome){vm.safe(()=>vm.call(this.chrome,'onProgressChanged',[this.$J,100]))}}},e=>host.log('E','WebView','מתווך הקבצים לא נטען: '+e.message))};
+    this.cb('onPageFinished',[this.$J,this.url_]);if(this.chrome){vm.safe(()=>vm.call(this.chrome,'onProgressChanged',[this.$J,100]))}}};if(sw)on()}).catch(e=>host.log('E','WebView','הדף לא נטען: '+e.message))};
  // הרשאות של הדף: מיקום, מצלמה, מיקרופון ומסך מלא (הדפדפן עצמו שואל את המשתמש)
  const oset=W.getSettings;W.getSettings=function(){if(!this.permsSet){this.permsSet=true;this.fr.allow='geolocation; autoplay; fullscreen; clipboard-read; clipboard-write; microphone; camera; accelerometer; gyroscope; screen-wake-lock; encrypted-media';this.fr.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads')}return oset.call(this)};
  def('android.webkit.WebResourceResponse',class extends JObject{$init(m,e,a,b,h,d){this.mime=m==null?null:txt(m);this.enc=e==null?null:txt(e);if(typeof a=='number'){this.status=a;this.reason=b;this.headers=h;this.data=d}else this.data=a}
