@@ -44,9 +44,9 @@ A.base=()=>{const full=()=>A.rect(0,0,host.W||360,host.H||740);
  TA.getDrawable=function(i){const x=RS.val(this.v[i]);if(!x)return null;return A.drawable(x)};
  A.drawable=x=>{if(x.t>=0x1c&&x.t<=0x1f)return A.NW('Landroid/graphics/drawable/ColorDrawable;','(I)',[x.d|0]);
   if(x.t==3&&/\.xml$/.test(x.s)){const root=vm.P.xml(x.s);if(!root)return null;const p=new XmlParserL(root);
-   const res=vm.call(A.ctx,'getResources',[]);return A.ST('Landroid/graphics/drawable/Drawable;','createFromXml(Landroid/content/res/Resources;Lorg/xmlpull/v1/XmlPullParser;Landroid/content/res/Resources$Theme;)Landroid/graphics/drawable/Drawable;',[res,p,null])}
+   const res=RESOURCES;return A.ST('Landroid/graphics/drawable/Drawable;','createFromXml(Landroid/content/res/Resources;Lorg/xmlpull/v1/XmlPullParser;Landroid/content/res/Resources$Theme;)Landroid/graphics/drawable/Drawable;',[res,p,null])}
   // תמונה רגילה (png / webp / jpg): מפוענחת דרך ImageDecoder המקורי
-  if(x.t==3&&/\.(png|webp|jpe?g|gif)$/i.test(x.s)){try{const ID='Landroid/graphics/ImageDecoder;',SR='Landroid/graphics/ImageDecoder$Source;',res=vm.call(A.ctx,'getResources',[]);
+  if(x.t==3&&/\.(png|webp|jpe?g|gif)$/i.test(x.s)){try{const ID='Landroid/graphics/ImageDecoder;',SR='Landroid/graphics/ImageDecoder$Source;',res=RESOURCES;
    const q=(x.s.match(/-(l|m|h|xh|xxh|xxxh|tv)dpi/)||[])[1],den={l:120,m:160,h:240,xh:320,xxh:480,xxxh:640,tv:213}[q]||160;
    const by=vm.P.bytes(x.s);if(!by)return null;const is=new InS();is.$init({$bytes:by});const src=A.ST(ID,'createSource(Landroid/content/res/Resources;Ljava/io/InputStream;I)'+SR,[res,is,den]);
    return A.ST(ID,'decodeDrawable('+SR+')Landroid/graphics/drawable/Drawable;',[src])}catch(e){A.err=e}}
@@ -56,7 +56,7 @@ A.base=()=>{const full=()=>A.rect(0,0,host.W||360,host.H||740);
  // רשימות צבעים לפי מצב (ColorStateList): נבנות על ידי הקוד המקורי
  A.csl=x=>{x=RS.val(x);if(!x)return null;const CSL='Landroid/content/res/ColorStateList;';
   if(x.t>=0x1c&&x.t<=0x1f||x.t==0x10||x.t==0x11)return A.ST(CSL,'valueOf(I)'+CSL,[x.d|0]);
-  if(x.t==3&&/\.xml$/.test(x.s)){const root=vm.P.xml(x.s);if(!root)return null;const res=vm.call(A.ctx,'getResources',[]);
+  if(x.t==3&&/\.xml$/.test(x.s)){const root=vm.P.xml(x.s);if(!root)return null;const res=RESOURCES;
    return A.ST(CSL,'createFromXml(Landroid/content/res/Resources;Lorg/xmlpull/v1/XmlPullParser;Landroid/content/res/Resources$Theme;)'+CSL,[res,new XmlParserL(root),null])}
   return null};
  TA.getColorStateList=function(i){return this.v[i]?A.csl(this.v[i]):null};TA.getComplexColor=TA.getColorStateList;
@@ -75,6 +75,8 @@ A.base=()=>{const full=()=>A.rect(0,0,host.W||360,host.H||740);
   Q['removeCallbacks(Ljava/lang/Runnable;)V'].hk=a=>{const q=a[0];if(q.$now)q.$now=q.$now.filter(r=>r!==a[1]);for(const e of q.$later||[])if(e.r===a[1]){clearTimeout(e.id);q.$later.delete(e)}}}
  // שעת הציור: אנימציות מהסוג הישן (startAnimation) מחשבות לפיה את ההתקדמות
  {const m=vm.cls('Landroid/view/View;').m['getDrawingTime()J'];if(m)m.hk=()=>BigInt(LIB['Landroid/os/SystemClock;'].uptimeMillis())}
+ // חלונות קופצים נפתחים בלי אפקט מעבר (האפקט דורש חלון אמיתי)
+ {const m=vm.cls('Landroid/widget/PopupWindow;').m['getTransition(I)Landroid/transition/Transition;'];if(m)m.hk=()=>null}
  // המסך של האפליקציה מוצג תמיד (אין כאן חלון של אנדרואיד שיכול לענות על השאלה)
  {const m=vm.cls('Landroid/view/View;').m['getWindowVisibility()I'];if(m)m.hk=()=>0}
  // הרכיבים מחוברים למסך: בלי זה רשימות מתעלמות מלחיצות
@@ -146,12 +148,14 @@ A.install=()=>{const z=A.fz;const t0=performance.now();A.names=[];
  const P=vm.P;if(!P.$aosp){P.res.add(A.arscBuf.slice(0));
   for(const n of z.names())if(n.startsWith('res/')&&!(n in P.owner))P.owner[n]=z;P.$aosp=1}
  A.hook(A.names);A.base();A.hostMode();A.installMs=Math.round(performance.now()-t0)};
+// אפליקציה בלי ערכת נושא מקבלת את ברירת המחדל של המכשיר
+A.sysTheme=()=>{for(const n of['Theme.DeviceDefault.Light.DarkActionBar','Theme.Material.Light.DarkActionBar','Theme.Material.Light']){const id=RS.id('style',n);if(id)return id}return 0};
 // רכיב מארח: רכיב רגיל של המריץ שמכיל משטח ציור, ובתוכו עץ הרכיבים המקורי
 A.hosts=new Set();
 A.hostMode=()=>{if(A.hostReady)return;A.hostReady=1;const V=LIB['Landroid/view/View;'];
  class AospHost extends V{
   constructor(){super();this.el.style.cssText+=';position:relative;width:100%;height:100%;overflow:hidden;flex:1';const cv=this.cv=document.createElement('canvas');
-   cv.style.cssText='position:absolute;left:0;top:0;touch-action:none';this.el.append(cv);this.lastSteps=-1;this.w=0;this.h=0;
+   cv.style.cssText='position:absolute;left:0;top:0;touch-action:none';this.el.append(cv);this.lastSteps=-1;this.w=0;this.h=0;this.fit=null;
    const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};let down=0n,isDown=false;
    // שדה טקסט נסתר שקולט הקלדה מכל סוג מקלדת (גם מקלדת של טלפון), ומעביר אותה לתיבה שבמיקוד
    const ta=this.ta=document.createElement('textarea');ta.setAttribute('aria-label','הקלדה לאפליקציה');ta.style.cssText='position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;resize:none';this.el.append(ta);
@@ -183,13 +187,16 @@ A.hostMode=()=>{if(A.hostReady)return;A.hostReady=1;const V=LIB['Landroid/view/V
    if(ok){e.preventDefault();e.stopPropagation();this.kick(true)}return ok}
   ev(action,x,y,down){vm.safe(()=>{A.touch(this.root,action,x,y,down);A.flush(this.root)});this.kick(true)}
   findViewById(id){if(!this.root)return null;try{return A.CM(this.root,'findViewById(I)Landroid/view/View;',[id])}catch(e){return null}}
+  fullH(){const f=this.el.closest('.dlg.fullh');return f?Math.round(f.clientHeight):0}
   kick(force){if(force)this.force=true;if(this.raf)return;this.raf=requestAnimationFrame(()=>{this.raf=0;this.frame()})}
-  frame(){if(!this.root||!this.el.isConnected)return;const w=Math.round(this.el.clientWidth),h=Math.round(this.el.clientHeight);if(!w||!h)return;
+  frame(){if(!this.root||!this.el.isConnected)return;let w,h;if(this.fit){w=this.fit.w>0?this.fit.w:this.fit.w==-2?Math.round(host.W()*.92):Math.round(this.el.clientWidth);h=this.fullH()||(this.fit.h>0?this.fit.h:Math.round(host.H()*(this.fit.h==-1?1:.82)));if(!w)return}else{w=Math.round(this.el.clientWidth);h=Math.round(this.el.clientHeight);if(!w||!h)return}
    const dpr=window.devicePixelRatio||1,cv=this.cv;cv.$dpr=dpr;let again=false;
    vm.safe(()=>{A.flush(this.root);
-    const sized=w!=this.w||h!=this.h;if(sized||A.CM(this.root,'isLayoutRequested()Z')){this.w=w;this.h=h;A.CM(this.root,'measure(II)V',[(1<<30)|w,(1<<30)|h]);A.CM(this.root,'layout(IIII)V',[0,0,w,h]);
+    const sized=w!=this.w||h!=this.h;if(sized||A.CM(this.root,'isLayoutRequested()Z')){this.w=w;this.h=h;const M=(1<<30),AM_=(2<<30);A.CM(this.root,'measure(II)V',[(this.fit&&this.fit.w==-2?AM_:M)|w,(this.fit&&!this.fullH()&&!(this.fit.h>0||this.fit.h==-1)?AM_:M)|h]);
+     this.mw=A.CM(this.root,'getMeasuredWidth()I');this.mh=A.CM(this.root,'getMeasuredHeight()I');A.CM(this.root,'layout(IIII)V',[0,0,this.mw,this.mh]);
      // הודעה לרכיבים שהם מוצגים על המסך; בלעדיה הם מדלגים על אנימציות
      A.CM(this.root,'dispatchVisibilityAggregated(Z)Z',[1])}
+    if(this.fit){const s=this.el.style;s.flex='none';s.height=this.mh+'px';if(this.fit.w!=-1)s.width=this.mw+'px';w=this.mw;h=this.mh;if(!w||!h)return}
     A.moving=false;A.preDraw(this.root);if(A.moving)this.force=again=true;
     if(sized||this.force||vm.steps!==this.lastSteps){this.force=false;
      if(cv.width!=Math.round(w*dpr)||cv.height!=Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);cv.style.width=w+'px';cv.style.height=h+'px'}
@@ -203,6 +210,49 @@ A.hostMode=()=>{if(A.hostReady)return;A.hostReady=1;const V=LIB['Landroid/view/V
  const setCV=AP.setContentView,findV=AP.findViewById,gss=CP.getSystemService;
  // FrameLayout מקורי כשורש, כמו התוכן של חלון באנדרואיד
  const frame=ctx=>A.NW('Landroid/widget/FrameLayout;','(Landroid/content/Context;)',[ctx]);
+ // רכיב מקורי שמוצג מחוץ למסך הראשי (דיאלוג, חלון צף, הודעה): נעטף במארח שגודלו לפי התוכן
+ const isA=v=>!!(v&&v.$c&&!v.el&&!(v.$b&&v.$b.el));
+ A.box=(v,ctx,w=-1,lp)=>{ctx=ctx&&(ctx.$J||ctx)||A.ctx;let fr=frame(ctx);if(typeof v=='number'){const x=RS.val({t:1,d:v});if(!x||x.t!=3)return v;
+   A.CM(A.inflater(ctx),'inflate(Lorg/xmlpull/v1/XmlPullParser;Landroid/view/ViewGroup;Z)Landroid/view/View;',[new XmlParserL(vm.P.xml(x.s)),fr,true])}
+  else{if(!isA(v))return v;const old=v.$abox;if(old&&v.f.mParent===old.root)A.CM(old.root,'removeView(Landroid/view/View;)V',[v]);const l=lp&&lp.$c?lp:v.f.mLayoutParams;
+   A.CM(fr,'addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V',[v,l||A.NW('Landroid/widget/FrameLayout$LayoutParams;','(II)',[w,-2])])}
+  const h=new AospHost();h.$init(ctx.$b||ctx);h.fit={w};h.el.style.height='auto';h.attach(fr);if(typeof v!='number')v.$abox=h;return h};
+ const wrapArg=(P,name,w)=>{const o=P[name];P[name]=function(v,...r){return o.call(this,A.ON()&&(isA(v)||typeof v=='number'&&name!='$init')?A.box(v,this.ctx,w,r[0]):v,...r)}};
+ const DP=DialogL.prototype,dsc=DP.setContentView,dfv=DP.findViewById,dbg=DP.setWinBg;
+ DP.setContentView=function(v,lp){if(!A.ON())return dsc.call(this,v,lp);const b=A.box(v,this.ctx,-1,lp);dsc.call(this,b,lp);if(b instanceof AospHost){this.$aospHost=b;if(this.$adraw)A.CM(b.root,'setBackground(Landroid/graphics/drawable/Drawable;)V',[this.$adraw])}};
+ DP.findViewById=function(id){const r=dfv.call(this,id);if(r)return r;const h=this.$aospHost;return h?h.findViewById(id):null};
+ // רקע של חלון: צבע אחיד הופך לרקע החלון, וכל צורה אחרת מצוירת על ידי הקוד המקורי מאחורי התוכן
+ DP.setWinBg=function(d){if(!d||typeof d.css=='function'||!d.$c)return dbg.call(this,d);const css=c=>'rgba('+[c>>>16&255,c>>>8&255,c&255,(c>>>24)/255].join(',')+')';let c=0,rad=null;const n=typeof d.$c=='string'?d.$c:d.$c.name;
+  if(/ColorDrawable;$/.test(n))c=A.CM(d,'getColor()I');else if(this instanceof AlertL){const g=d.f.mGradientState;if(g){const s=g.f.mSolidColors;c=s?A.CM(s,'getDefaultColor()I'):0;rad=g.f.mRadius}}
+  else{this.$adraw=d;if(this.$aospHost)A.CM(this.$aospHost.root,'setBackground(Landroid/graphics/drawable/Drawable;)V',[d])}
+  return dbg.call(this,{css:()=>c>>>24?{background:css(c),...(rad!=null?{borderRadius:rad+'px'}:{})}:{background:'transparent'}})};
+ wrapArg(AlertL.prototype,'setView',-1);wrapArg(AlertL.prototype,'setCustomTitle',-1);
+ {const o=AlertL.prototype.findViewById;AlertL.prototype.findViewById=function(id){return o.call(this,id)||(this.view instanceof AospHost?this.view.findViewById(id):null)}}
+ wrapArg(ToastL.prototype,'setView',-2);wrapArg(PopupWinL.prototype,'setContentView',-2);
+ {const o=PopupWinL.prototype.$init;PopupWinL.prototype.$init=function(a,b,c,d){if(!A.ON())return o.call(this,a,b,c,d);const w=isA(a)&&typeof b=='number'?b:-2;const x=v=>isA(v)?A.box(v,null,w):v;return o.call(this,x(a),x(b),c,d)};
+  // רכיב עוגן: המיקום שלו על המסך מחושב מתוך העץ המקורי
+  A.anchor=v=>{let x=0,y=0,p=v;for(let i=0;p&&p.f&&i<200;i++){for(const h of A.hosts)if(h.root===p&&h.el.isConnected){const r=h.cv.getBoundingClientRect(),W=v.f.mRight-v.f.mLeft,H=v.f.mBottom-v.f.mTop;return{getBoundingClientRect:()=>({left:r.left+x,top:r.top+y,right:r.left+x+W,bottom:r.top+y+H,width:W,height:H})}}
+    const q=p.f.mParent;x+=p.f.mLeft-(q&&q.f?q.f.mScrollX|0:0);y+=p.f.mTop-(q&&q.f?q.f.mScrollY|0:0);p=q}return null};
+  const sd=PopupWinL.prototype.showAsDropDown;PopupWinL.prototype.showAsDropDown=function(a,...r){return sd.call(this,isA(a)?{el:A.anchor(a)}:a,...r)};
+  const PM=PopupMenuL.prototype,pi=PM.$init;PM.$init=function(c,a,...r){return pi.call(this,c,isA(a)?{el:A.anchor(a)}:a,...r)}}
+ // חלונות צפים (גם תפריטים ורשימות נפתחות של הקוד המקורי): מיקום וגודל לפי הפרמטרים של החלון
+ for(const k of['addView','removeView','removeViewImmediate','updateViewLayout']){const o=WM[k];WM[k]=function(v,lp){if(!A.ON()||!isA(v))return o.call(this,v,lp);
+  const f=lp&&lp.f,L=f?{width:f.width,height:f.height,x:f.x|0,y:f.y|0,gravity:f.gravity|0,flags:f.flags|0}:lp&&(lp.$b||lp);
+  if(k=='addView'){const w=L&&L.width?L.width:-2,H=L&&L.height?L.height:-2,b=new AospHost();b.$init(A.ctx.$b||A.ctx);b.fit={w,h:H};b.el.style.height='auto';
+   // כמו באנדרואיד: הרכיב הוא שורש החלון, הפרמטרים שלו הם של החלון, וההורה שלו הוא החלון עצמו
+   if(f)v.f.mLayoutParams=lp;v.f.mParent=frame(A.ctx);b.attach(v);v.$abox=b;b.$panel=!!f&&/PopupDecorView;$/.test(v.$c.name);
+   o.call(this,b,L);const e=host.overlays.get(b);
+   // לחיצה מחוץ לחלון סוגרת אותו, כמו באנדרואיד
+   if(b.$panel&&e&&!(L.flags&16)&&(!(L.flags&8)||L.flags&0x40000)){const g=document.createElement('div');g.style.cssText='position:absolute;inset:0;pointer-events:auto';g.onpointerdown=q=>{q.preventDefault();vm.safe(()=>{const ME='Landroid/view/MotionEvent;',t=BigInt(Date.now()),m=A.ST(ME,'obtain(JJIFFI)'+ME,[t,t,4,-9,-9,0]);A.CM(v,'onTouchEvent('+ME+')Z',[m])})};e.before(g);b.$bg=g}
+   if(b.$panel&&e){e.classList.add('apop');b.kick(true)}return}
+  const b=v.$abox;if(!b)return;
+  if(k=='updateViewLayout'){if(L){const w=L.width||b.fit.w,H=L.height||b.fit.h;if(w!=b.fit.w||H!=b.fit.h){b.fit={w,h:H};b.w=-1}}o.call(this,b,L);b.kick(true);return}
+  if(k=='updateViewLayout')return;b.$bg&&b.$bg.remove();A.hosts.delete(b);const r=o.call(this,b);v.f.mParent=null;v.$abox=null;return r}}
+ // מיקום רכיב על המסך ותחומי החלון: בלי חלון אמיתי מחשבים אותם מהדף
+ {const VM_=vm.cls('Landroid/view/View;').m,where=(v,out)=>{const g=A.anchor(v),r=$('#ovl').getBoundingClientRect();if(g){const q=g.getBoundingClientRect();out[0]=Math.round(q.left-r.left);out[1]=Math.round(q.top-r.top)}else out[0]=out[1]=0};
+  for(const n of['getLocationOnScreen','getLocationInWindow','getLocationInSurface']){const m=VM_[n+'([I)V'];if(m)m.hk=a=>where(a[0],a[1])}
+  for(const n of['getWindowVisibleDisplayFrame','getWindowDisplayFrame']){const m=VM_[n+'(Landroid/graphics/Rect;)V'];if(m)m.hk=a=>{const r=$('#ovl').getBoundingClientRect(),f=a[1].f;f.left=f.top=0;f.right=Math.round(r.width);f.bottom=Math.round(r.height)}}}
+ {const G=ViewGroup.prototype,o=G.addView;G.addView=function(v,a,b){return o.call(this,A.ON()&&isA(v)?A.box(v,this.ctx,-1):v,a,b)}}
  AP.setContentView=function(v,lp){if(!A.ON())return setCV.call(this,v,lp);A.ctx=this.$J;let fr=null;
   if(typeof v=='number'){const x=RS.val({t:1,d:v});if(!x||x.t!=3)return setCV.call(this,v,lp);fr=frame(this.$J);
    A.CM(A.inflater(this.$J),'inflate(Lorg/xmlpull/v1/XmlPullParser;Landroid/view/ViewGroup;Z)Landroid/view/View;',[new XmlParserL(vm.P.xml(x.s)),fr,true])}

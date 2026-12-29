@@ -265,7 +265,7 @@ class ContextL extends JObject{
  get $J(){return this.$app||this}
  getResources(){return RESOURCES}getTheme(){return THEME}getAssets(){return ASSETS}getPackageName(){return host.P.pkgName}getOpPackageName(){return host.P.pkgName}getApplicationContext(){return APP()}getBaseContext(){return this.$J}getApplication(){return APP()}
  getString(id,...a){return RESOURCES.getString(id,...a)}getText(id){return RESOURCES.getText(id)}getColor(id){return RESOURCES.getColor(id)}getDrawable(id){return RESOURCES.getDrawable(id)}getColorStateList(id){return RESOURCES.getColorStateList(id)}
- obtainStyledAttributes(a,b,c,d){return THEME.obtainStyledAttributes(a,b,c,d)}setTheme(id){if(id&&!(id>>>24==1))RS.setTheme(id)}
+ obtainStyledAttributes(a,b,c,d){return THEME.obtainStyledAttributes(a,b,c,d)}setTheme(id){if(id&&(!(id>>>24==1)||host.P.$aosp&&window.AOSP&&AOSP.ON()))RS.setTheme(id)}
  getSystemService(n){if(n instanceof JClass)n=SVC_BY_CLASS[n.d]||jname(n.d);return SVC(txt(n))}getSystemServiceName(c){return SVC_BY_CLASS[c.d]||null}
  getSharedPreferences(n,m){return PrefsL.get(txt(n))}deleteSharedPreferences(n){try{localStorage.removeItem('apx:prefs:'+host.P.pkgName+':'+n)}catch(e){}delete PREFS['apx:prefs:'+host.P.pkgName+':'+n];return true}
  getPackageManager(){return PM}getContentResolver(){return CR}getMainLooper(){return MAIN_LOOPER}getMainExecutor(){return{execute:r=>setTimeout(()=>vm.safe(()=>vm.call(r,'run')),0)}}getApplicationInfo(){return APPINFO()}getClassLoader(){return{loadClass:n=>JClass.of(desc(n))}}

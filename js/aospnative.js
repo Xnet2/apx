@@ -176,8 +176,26 @@ const cv=h=>CV.get(h)||{ctx:mc,n:1};
 // קנבס אמיתי של אנדרואיד שמצייר לתוך אלמנט canvas של הדפדפן
 AOSP.canvasOn=el=>{const c=AOSP.NW('Landroid/graphics/Canvas;','()',[]);const s=CV.get(c.f.mNativeCanvasWrapper);s.ctx=el.getContext('2d');s.el=el;return c};
 const rgba=c=>'rgba('+((c>>16)&255)+','+((c>>8)&255)+','+(c&255)+','+(((c>>>24)&255)/255)+')';
+const CAPS=['butt','round','square'],JOINS=['miter','round','bevel'];
+// עובי 0 = קו דק של פיקסל אחד, בלי קשר להגדלה
+const hair=x=>{const t=x.getTransform();return 1/(Math.hypot(t.a,t.b)||1)*(devicePixelRatio||1)};
+// ---- Shader: צבעים מדורגים ודוגמת תמונה ----
+const SH=new Map();let shh=130000n;
+{const add=make=>{const h=(shh+=8n);SH.set(h,{make});return h};
+ // צבעים מגיעים כ-long: 32 הסיביות העליונות הן ARGB רגיל (במרחב הצבעים הרגיל)
+ const lc=v=>{const b=BigInt.asUintN(64,BigInt(v));if((b&63n)==0n)return rgba(Number(b>>32n)|0);const hf=q=>{q=Number(q&0xffffn);const e=(q>>10)&31,m=q&1023,s=q>>15?-1:1;return s*(e?2**(e-15)*(1+m/1024):m*2**-24)};const c=k=>Math.round(Math.max(0,Math.min(1,hf(b>>k)))*255);return'rgba('+c(48n)+','+c(32n)+','+c(16n)+','+Number((b>>6n)&1023n)/1023+')'};
+ AOSP.longColor=lc;const stops=(g,cs,ps)=>{const n=cs.length;for(let i=0;i<n;i++)g.addColorStop(Math.max(0,Math.min(1,ps?ps[i]:n>1?i/(n-1):0)),lc(cs[i]));return g};
+ // מטריצה מקומית של הצבע: מוחלת על הנקודות עצמן
+ const at=(m,x,y)=>m&&MX.has(m)?mp(mx(m),x,y):[x,y],sc=m=>{if(!m||!MX.has(m))return 1;const q=mx(m);return Math.sqrt(Math.abs(q[0]*q[4]-q[1]*q[3]))||1};
+ N[G+'LinearGradient.nativeCreate']=a=>{const q=a.length>9?a.slice(1):a;return add(x=>{const[p,r]=at(q[0],q[1],q[2]),[s,t]=at(q[0],q[3],q[4]);return stops(x.createLinearGradient(p,r,s,t),q[5],q[6])})};
+ N[G+'RadialGradient.nativeCreate']=q=>add(x=>{const[p,r]=at(q[0],q[1],q[2]),[s,t]=at(q[0],q[4],q[5]),k=sc(q[0]);return stops(x.createRadialGradient(p,r,q[3]*k,s,t,q[6]*k),q[7],q[8])});
+ N[G+'SweepGradient.nativeCreate']=q=>add(x=>{const[p,r]=at(q[0],q[1],q[2]),m=q[0]&&MX.has(q[0])?mx(q[0]):null;return stops(x.createConicGradient(m?Math.atan2(m[3],m[0]):0,p,r),q[3],q[4])});
+ N[G+'BitmapShader.nativeCreate']=N[G+'BitmapShader.nativeCreateWithMaxAniso']=q=>add(x=>{const i=BM.get(q[1]);if(!i||!i.img)return null;const p=x.createPattern(i.img,q[2]==1&&q[3]==1?'repeat':q[2]==1?'repeat-x':q[3]==1?'repeat-y':'no-repeat');const d=q[0]&&MX.has(q[0])?dom(mx(q[0])):new DOMMatrix();p.setTransform(d.scale(i.sx||1,i.sy||1));return p});
+ N[G+'ComposeShader.nativeCreate']=q=>add(x=>{const g=SH.get(q[2])||SH.get(q[1]);return g?g.make(x):null});
+ N[G+'Paint.nSetShader']=a=>{st(a[0]).shader=a[1];return a[1]}}
 // מסנן צבע (גוון) מחליף את הצבע ושומר על השקיפות
-const use=(x,ph)=>{const s=st(ph);const f=s.filter&&CF.get(s.filter);const c=f?((f.color&0xffffff)|((((f.color>>>24)&255)*((s.Color>>>24)&255)/255)<<24)):s.Color;x.fillStyle=x.strokeStyle=rgba(c);x.lineWidth=Math.max(1,s.StrokeWidth||0);return s};
+const use=(x,ph)=>{const s=st(ph);const f=s.filter&&CF.get(s.filter);const c=f?((f.color&0xffffff)|((((f.color>>>24)&255)*((s.Color>>>24)&255)/255)<<24)):s.Color;x.fillStyle=x.strokeStyle=rgba(c);x.lineWidth=s.StrokeWidth||hair(x);x.lineCap=CAPS[s.StrokeCap]||'butt';x.lineJoin=JOINS[s.StrokeJoin]||'miter';x.miterLimit=s.StrokeMiter||4;
+ const g=s.shader&&SH.get(s.shader);if(g){const v=g.make(x);if(v){x.fillStyle=x.strokeStyle=v}}AOSP.fx(x,s);return s};
 const paintIt=(x,s)=>{if(s.Style==1)x.stroke();else{x.fill();if(s.Style==2)x.stroke()}};
 N[G+'Canvas.nGetWidth']=a=>{const s=cv(a[0]);return s.el?s.el.width:0};N[G+'Canvas.nGetHeight']=a=>{const s=cv(a[0]);return s.el?s.el.height:0};
 N[G+'Canvas.nSave']=a=>{const s=cv(a[0]);s.ctx.save();return s.n++};
@@ -241,13 +259,13 @@ N[B+'nDrawRoundRect']=a=>{const x=cv(a[0]).ctx,s=use(x,a[7]);x.beginPath();x.rou
 N[B+'nDrawCircle']=a=>{const x=cv(a[0]).ctx,s=use(x,a[4]);x.beginPath();x.arc(a[1],a[2],a[3],0,7);paintIt(x,s)};
 N[B+'nDrawOval']=a=>{const x=cv(a[0]).ctx,s=use(x,a[5]);x.beginPath();x.ellipse((a[1]+a[3])/2,(a[2]+a[4])/2,(a[3]-a[1])/2,(a[4]-a[2])/2,0,0,7);paintIt(x,s)};
 N[B+'nDrawLine']=a=>{const x=cv(a[0]).ctx;use(x,a[5]);x.beginPath();x.moveTo(a[1],a[2]);x.lineTo(a[3],a[4]);x.stroke()};
-N[B+'nDrawPath']=a=>{const x=cv(a[0]).ctx,s=use(x,a[2]),p=path2d(a[1]);const ev=pt(a[1]).fill&1?'evenodd':'nonzero';if(s.Style==1)x.stroke(p);else{x.fill(p,ev);if(s.Style==2)x.stroke(p)}};
-N[G+'Canvas.nClipPath']=a=>{cv(a[0]).ctx.clip(path2d(a[1]));return true};
+N[B+'nDrawPath']=a=>{const x=cv(a[0]).ctx,s=use(x,a[2]),p=AOSP.path2d(a[1]);const ev=pt(a[1]).fill&1?'evenodd':'nonzero';if(s.Style==1)x.stroke(p);else{x.fill(p,ev);if(s.Style==2)x.stroke(p)}};
+N[G+'Canvas.nClipPath']=a=>{cv(a[0]).ctx.clip(AOSP.path2d(a[1]),pt(a[1]).fill&1?'evenodd':'nonzero');return true};
 const alphaOf=ph=>{const s=ph?st(ph):null;return s?((s.Color>>>24)&255)/255:1};
 // (canvas, bitmap, left, top, paint, canvasDensity, screenDensity, bitmapDensity)
-N[B+'nDrawBitmap(JJFFJIII)V']=a=>{const i=BM.get(a[1]);if(!i||!i.img)return;const x=cv(a[0]).ctx;x.save();x.globalAlpha*=alphaOf(a[4]);x.drawImage(tinted(i.img,a[4]&&st(a[4]),i.w,i.h),a[2],a[3],i.w,i.h);x.restore()};
+N[B+'nDrawBitmap(JJFFJIII)V']=a=>{const i=BM.get(a[1]);if(!i||!i.img)return;const x=cv(a[0]).ctx;x.save();if(a[4])AOSP.fx(x,st(a[4]));x.globalAlpha*=alphaOf(a[4]);x.drawImage(tinted(i.img,a[4]&&st(a[4]),i.w,i.h),a[2],a[3],i.w,i.h);x.restore()};
 // (canvas, bitmap, srcL,srcT,srcR,srcB, dstL,dstT,dstR,dstB, paint, screenDensity, bitmapDensity)
-N[B+'nDrawBitmap(JJFFFFFFFFJII)V']=a=>{const i=BM.get(a[1]);if(!i||!i.img)return;const x=cv(a[0]).ctx,sx=(i.sx||1),sy=(i.sy||1);x.save();x.globalAlpha*=alphaOf(a[10]);
+N[B+'nDrawBitmap(JJFFFFFFFFJII)V']=a=>{const i=BM.get(a[1]);if(!i||!i.img)return;const x=cv(a[0]).ctx,sx=(i.sx||1),sy=(i.sy||1);x.save();if(a[10])AOSP.fx(x,st(a[10]));x.globalAlpha*=alphaOf(a[10]);
  x.drawImage(tinted(i.img,a[10]&&st(a[10]),i.img.width,i.img.height),a[2]/sx,a[3]/sy,(a[4]-a[2])/sx,(a[5]-a[3])/sy,a[6],a[7],a[8]-a[6],a[9]-a[7]);x.restore()};
 // תשעה חלקים: הקצוות נשארים בגודלם, האמצע נמתח (canvas, bitmap, chunk, l,t,r,b, paint, dstDensity, srcDensity)
 N[B+'nDrawNinePatch']=a=>{const i=BM.get(a[1]),ck=BM.get(a[2]);if(!i||!i.img)return;const c=ck&&ck.chunk||i.chunk;const x=cv(a[0]).ctx;
@@ -266,6 +284,77 @@ const text=(h,t,px,py,rtl,ph)=>{const x=cv(h).ctx,s=use(x,ph);x.font=font(s);x.t
 N[B+'nDrawText']=a=>text(a[0],Array.isArray(a[1])?sub(a[1],a[2],a[3]):S(a[1]).slice(a[2],a[3]),a[4],a[5],false,a[7]);
 // (canvas, String, start, end, ctxStart, ctxEnd, x, y, isRtl, paint) / (canvas, char[], index, count, ctxIndex, ctxCount, x, y, isRtl, paint, measured)
 N[B+'nDrawTextRun']=a=>text(a[0],Array.isArray(a[1])?sub(a[1],a[2],a[3]):S(a[1]).slice(a[2],a[3]),a[6],a[7],!!a[8],a[9]);
+// ---- פעולות משלימות: כל מסלול מתורגם לקווים ועקומות עם מיקום מוחלט, ואז אפשר למדוד, לחתוך ולהזיז אותו ----
+const mapC=(c,f)=>[c[0],c[1].reduce((r,_,i,v)=>(i%2||r.push(...f(v[i],v[i+1])),r),[])];
+const rrect=(l,tp,r,b,R)=>{const w=r-l,h=b-tp,k=Math.min(1,...[[R[0]+R[2],w],[R[4]+R[6],w],[R[1]+R[7],h],[R[3]+R[5],h]].map(([s,m])=>s>m&&s>0?Math.max(0,m)/s:1)),q=R.map(v=>v*k),H=Math.PI/2,o=[['MoveTo',[l,tp+q[1]]]];
+ const c=(x,y,rx,ry,a)=>{if(rx>0&&ry>0)o.push(...AOSP.arcCurves(x,y,rx,ry,a,H))};c(l+q[0],tp+q[1],q[0],q[1],Math.PI);o.push(['LineTo',[r-q[2],tp]]);c(r-q[2],tp+q[3],q[2],q[3],-H);o.push(['LineTo',[r,b-q[5]]]);c(r-q[4],b-q[5],q[4],q[5],0);o.push(['LineTo',[l+q[6],b]]);c(l+q[6],b-q[7],q[6],q[7],H);o.push(['Close',[]]);return o};
+const norm=h=>{let o=[],x=0,y=0,sx=0,sy=0;const add=c=>{o.push(c);const v=c[1],n=v.length;if(c[0]=='Close'){x=sx;y=sy}else{x=v[n-2];y=v[n-1];if(c[0]=='MoveTo'){sx=x;sy=y}}},open=()=>{if(!o.length)add(['MoveTo',[0,0]])};
+ const oval=(cx,cy,rx,ry)=>{add(['MoveTo',[cx+rx,cy]]);AOSP.arcCurves(cx,cy,rx,ry,0,2*Math.PI).forEach(add);add(['Close',[]])};
+ const arc=(a,force)=>{const cx=(a[0]+a[2])/2,cy=(a[1]+a[3])/2,rx=(a[2]-a[0])/2,ry=(a[3]-a[1])/2,s=a[4]*Math.PI/180,d=Math.max(-360,Math.min(360,a[5]))*Math.PI/180;const p=[cx+rx*Math.cos(s),cy+ry*Math.sin(s)];add([force||!o.length?'MoveTo':'LineTo',p]);if(d)AOSP.arcCurves(cx,cy,rx,ry,s,d).forEach(add)};
+ for(const[k,a]of pt(h).c)switch(k){case'MoveTo':case'LineTo':add([k,a.slice(0,2)]);break;case'QuadTo':open();add([k,a.slice(0,4)]);break;case'CubicTo':open();add([k,a.slice(0,6)]);break;case'Close':add([k,[]]);break;
+  case'RMoveTo':add(['MoveTo',[x+a[0],y+a[1]]]);break;case'RLineTo':open();add(['LineTo',[x+a[0],y+a[1]]]);break;case'RQuadTo':open();add(['QuadTo',a.slice(0,4).map((v,i)=>v+(i%2?y:x))]);break;case'RCubicTo':open();add(['CubicTo',a.slice(0,6).map((v,i)=>v+(i%2?y:x))]);break;
+  case'AddRect':add(['MoveTo',[a[0],a[1]]]);add(['LineTo',[a[2],a[1]]]);add(['LineTo',[a[2],a[3]]]);add(['LineTo',[a[0],a[3]]]);add(['Close',[]]);break;
+  case'AddOval':oval((a[0]+a[2])/2,(a[1]+a[3])/2,(a[2]-a[0])/2,(a[3]-a[1])/2);break;case'AddCircle':oval(a[0],a[1],a[2],a[2]);break;
+  case'AddRoundRect':rrect(a[0],a[1],a[2],a[3],Array.isArray(a[4])?Array.from(a[4]):[a[4],a[5],a[4],a[5],a[4],a[5],a[4],a[5]]).forEach(add);break;
+  case'AddArc':arc(a,true);break;case'ArcTo':arc(a,!!a[6]);break;case'AddPath':norm(a[0]).forEach(add);break;case'AddPathXY':norm(a[0]).forEach(c=>add(mapC(c,(p,q)=>[p+a[1],q+a[2]])));break;case'AddPathM':norm(a[0]).forEach(c=>add(mapC(c,(p,q)=>mp(mx(a[1]),p,q))));break;
+  case'Offset':o=o.map(c=>mapC(c,(p,q)=>[p+a[0],q+a[1]]));x+=a[0];y+=a[1];sx+=a[0];sy+=a[1];break;case'Transform':{const d=a[0],f=(p,q)=>[d.a*p+d.c*q+d.e,d.b*p+d.d*q+d.f];o=o.map(c=>mapC(c,f));[x,y]=f(x,y);[sx,sy]=f(sx,sy);break}
+  case'SetLast':if(o.length){const v=o[o.length-1][1];if(v.length){v[v.length-2]=a[0];v[v.length-1]=a[1];x=a[0];y=a[1]}}break;case'Svg':AOSP.svgCmds(a[0]).forEach(add);break}
+ return o};AOSP.norm=norm;
+const LET={MoveTo:'M',LineTo:'L',QuadTo:'Q',CubicTo:'C',Close:'Z'},svg=o=>o.map(c=>LET[c[0]]+c[1].map(v=>isFinite(v)?+v.toFixed(4):0).join(' ')).join('');
+// מסלול עם פקודות מורכבות נבנה דרך התרגום; מסלול פשוט הולך ישר לדפדפן
+const HARD=new Set(['RMoveTo','RLineTo','RQuadTo','RCubicTo','AddArc','ArcTo','AddPathXY','AddPathM','Offset','SetLast','AddRoundRect']);
+const path2=h=>pt(h).c.some(c=>HARD.has(c[0]))?new Path2D(svg(norm(h))):path2d(h);AOSP.path2d=path2;
+for(const[k,s]of[['RMoveTo',''],['RLineTo',''],['RQuadTo',''],['RCubicTo','']])N[G+'Path.n'+k+s]=a=>{pt(a[0]).c.push([k,a.slice(1)])};
+N[G+'Path.nConicTo']=a=>{pt(a[0]).c.push(['QuadTo',a.slice(1,5)])};N[G+'Path.nRConicTo']=a=>{pt(a[0]).c.push(['RQuadTo',a.slice(1,5)])};
+N[G+'Path.nAddPath(JJFF)V']=a=>{pt(a[0]).c.push(...norm(a[1]).map(c=>mapC(c,(p,q)=>[p+a[2],q+a[3]])))};N[G+'Path.nAddPath(JJJ)V']=a=>{pt(a[0]).c.push(...norm(a[1]).map(c=>mapC(c,(p,q)=>mp(mx(a[2]),p,q))))};N[G+'Path.nAddPath(JJ)V']=a=>{pt(a[0]).c.push(...norm(a[1]))};
+N[G+'Path.nSetLastPoint']=a=>{pt(a[0]).c.push(['SetLast',[a[1],a[2]]])};N[G+'Path.nIncReserve']=()=>{};N[G+'Path.nIsConvex']=()=>true;let gen=1;N[G+'Path.nGetGenerationID']=()=>++gen;
+const oset=N[G+'Path.nSet'];N[G+'Path.nSet']=a=>{oset(a);pt(a[0]).fill=pt(a[1]).fill};
+// נקודות לאורך המסלול, קטע אחר קטע (לכל קטע: רשימת נקודות, מרחק מצטבר, סגור או לא)
+const flat=o=>{const cs=[];let c=null,x=0,y=0;const P=(a,b)=>{if(!c){c={p:[[x,y]],d:[0],closed:false};cs.push(c)}const l=c.p[c.p.length-1];c.d.push(c.d[c.d.length-1]+Math.hypot(a-l[0],b-l[1]));c.p.push([a,b]);x=a;y=b};
+ for(const[k,v]of o){if(k=='MoveTo'){[x,y]=v;c={p:[[x,y]],d:[0],closed:false};cs.push(c)}else if(k=='LineTo')P(v[0],v[1]);else if(k=='Close'){if(c){const s=c.p[0];P(s[0],s[1]);c.closed=true;c=null}}
+  else{const x0=x,y0=y,q=k=='QuadTo';for(let i=1;i<=24;i++){const t=i/24,u=1-t;q?P(u*u*x0+2*u*t*v[0]+t*t*v[2],u*u*y0+2*u*t*v[1]+t*t*v[3]):P(u*u*u*x0+3*u*u*t*v[0]+3*u*t*t*v[2]+t*t*t*v[4],u*u*u*y0+3*u*u*t*v[1]+3*u*t*t*v[3]+t*t*t*v[5])}}}return cs};
+const bnd=h=>{let l=1/0,t=1/0,r=-1/0,b=-1/0;for(const c of flat(norm(h)))for(const[x,y]of c.p){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);b=Math.max(b,y)}return l>r?[0,0,0,0]:[l,t,r,b]};
+const setR=(f,v)=>{if(f&&f.f){[f.f.left,f.f.top,f.f.right,f.f.bottom]=v}else if(f)Object.assign(f,{left:v[0],top:v[1],right:v[2],bottom:v[3]})};
+N[G+'Path.nComputeBounds']=a=>setR(a[1],bnd(a[0]));
+N[G+'Path.nIsRect']=a=>{const o=norm(a[0]).filter(c=>c[0]!='Close');if(o.length<4||o.length>5||o.some(c=>c[0]!='LineTo'&&c[0]!='MoveTo'))return false;const b=bnd(a[0]);if(o.some(c=>c[1][0]!=b[0]&&c[1][0]!=b[2]||c[1][1]!=b[1]&&c[1][1]!=b[3]))return false;setR(a[1],b);return true};
+// איחוד/חיסור/חיתוך של צורות: איחוד והפרש סימטרי מדויקים, חיסור מדויק כשהצורה השנייה בתוך הראשונה, וחיתוך מדויק במלבנים
+N[G+'Path.nOp']=a=>{const[x,y]=a[2]==4?[a[1],a[0]]:[a[0],a[1]],p=norm(x),q=norm(y),d=pt(a[3]);if(a[2]==2){d.c=[...p,...q];d.fill=0}else if(a[2]==1){const r=bnd(x),s=bnd(y),i=[Math.max(r[0],s[0]),Math.max(r[1],s[1]),Math.min(r[2],s[2]),Math.min(r[3],s[3])];const inA=s[0]>=r[0]&&s[1]>=r[1]&&s[2]<=r[2]&&s[3]<=r[3];d.c=inA?q:r[0]>=s[0]&&r[1]>=s[1]&&r[2]<=s[2]&&r[3]<=s[3]?p:i[0]<i[2]&&i[1]<i[3]?[['AddRect',i]]:[];d.fill=0}else{d.c=[...p,...q];d.fill=1}return true};
+N[G+'Path.nIsInterpolatable']=a=>{const p=norm(a[0]),q=norm(a[1]);return p.length==q.length&&p.every((c,i)=>c[0]==q[i][0])};N[G+'Path.nInterpolate']=a=>{const p=norm(a[0]),q=norm(a[1]);if(p.length!=q.length)return false;pt(a[3]).c=p.map((c,i)=>[c[0],c[1].map((v,j)=>v*a[2]+q[i][1][j]*(1-a[2]))]);return true};
+// ---- PathMeasure ----
+const PMs=new Map();let pmh=140000n;const M_=G+'PathMeasure.native_',cur=h=>{const m=PMs.get(h);return m&&m.cs[m.i]||{p:[[0,0]],d:[0]}},pmSet=(h,p,cl)=>{const cs=p?flat(norm(p)).filter(c=>c.d[c.d.length-1]>0):[];if(cl)for(const c of cs)if(!c.closed){const s=c.p[0],l=c.p[c.p.length-1];c.d.push(c.d[c.d.length-1]+Math.hypot(s[0]-l[0],s[1]-l[1]));c.p.push(s);c.closed=true}PMs.set(h,{cs,i:0})};
+const total=c=>c.d[c.d.length-1],posAt=(c,s)=>{s=Math.max(0,Math.min(total(c),s));let i=1;while(i<c.d.length-1&&c.d[i]<s)i++;if(c.p.length<2)return[c.p[0][0],c.p[0][1],1,0,1];const p=c.p[i-1],q=c.p[i],L=c.d[i]-c.d[i-1]||1,t=(s-c.d[i-1])/L;return[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t,(q[0]-p[0])/L,(q[1]-p[1])/L,i]};
+N[M_+'create']=a=>{const h=(pmh+=8n);pmSet(h,a[0],a[1]);return h};N[M_+'setPath']=a=>pmSet(a[0],a[1],a[2]);N[M_+'getLength']=a=>total(cur(a[0]));N[M_+'isClosed']=a=>!!cur(a[0]).closed;N[M_+'nextContour']=a=>{const m=PMs.get(a[0]);if(!m||m.i+1>=m.cs.length)return false;m.i++;return true};N[M_+'destroy']=a=>{PMs.delete(a[0])};
+N[M_+'getPosTan']=a=>{const c=cur(a[0]);if(!total(c))return false;const q=posAt(c,a[1]);if(a[2]){a[2][0]=q[0];a[2][1]=q[1]}if(a[3]){a[3][0]=q[2];a[3][1]=q[3]}return true};
+N[M_+'getMatrix']=a=>{const c=cur(a[0]);if(!total(c))return false;const q=posAt(c,a[1]),r=a[3]&2,p=a[3]&1;MX.set(a[2],r?[q[2],-q[3],p?q[0]:0,q[3],q[2],p?q[1]:0,0,0,1]:[1,0,p?q[0]:0,0,1,p?q[1]:0,0,0,1]);return true};
+N[M_+'getSegment']=a=>{const c=cur(a[0]),s=Math.max(0,a[1]),e=Math.min(total(c),a[2]);if(!(s<e))return false;const A=posAt(c,s),Z=posAt(c,e),o=pt(a[3]).c;o.push([a[4]||!o.length?'MoveTo':'LineTo',[A[0],A[1]]]);for(let i=A[4];i<Z[4];i++)o.push(['LineTo',c.p[i].slice()]);o.push(['LineTo',[Z[0],Z[1]]]);return true};
+// ---- אפקטים של המכחול: קו מקווקו, צל, טשטוש ומצבי מיזוג ----
+const FX=new Map();let fxh=150000n;const fx=o=>{const h=(fxh+=8n);FX.set(h,o);return h};
+N[G+'DashPathEffect.nativeCreate']=a=>fx({dash:Array.from(a[0]),ph:a[1]});N[G+'CornerPathEffect.nativeCreate']=()=>fx({round:1});N[G+'ComposePathEffect.nativeCreate']=N[G+'SumPathEffect.nativeCreate']=a=>fx({...FX.get(a[1]),...FX.get(a[0])});N[G+'DiscretePathEffect.nativeCreate']=()=>fx({});N[G+'PathDashPathEffect.nativeCreate']=a=>fx({dash:[a[1]/2,a[1]/2],ph:a[2]});
+N[G+'BlurMaskFilter.nativeConstructor']=a=>fx({blur:a[0]});N[G+'Paint.nSetPathEffect']=a=>{st(a[0]).pe=a[1];return a[1]};N[G+'Paint.nSetMaskFilter']=a=>{st(a[0]).mf=a[1];return a[1]};N[G+'Paint.nSetXfermode']=a=>{st(a[0]).xf=a[1]};
+N[G+'Paint.nSetShadowLayer']=a=>{const s=st(a[0]);s.sh=a[1]>0?{r:a[1],x:a[2],y:a[3],c:AOSP.longColor(a[5])}:null};N[G+'Paint.nHasShadowLayer']=a=>!!st(a[0]).sh;
+const OPS={2:'none',4:'destination-over',5:'source-in',6:'destination-in',7:'source-out',8:'destination-out',9:'source-atop',10:'destination-atop',11:'xor',12:'lighter',13:'multiply',14:'screen',15:'overlay',16:'darken',17:'lighten',18:'color-dodge',19:'color-burn',20:'hard-light',21:'soft-light',22:'difference',23:'exclusion',24:'multiply',25:'hue',26:'saturation',27:'color',28:'luminosity'};
+AOSP.fx=(x,s)=>{const pe=s.pe&&FX.get(s.pe),mf=s.mf&&FX.get(s.mf),o=s.xf==null||s.xf==3?null:s.xf;x.setLineDash(pe&&pe.dash?pe.dash:[]);x.lineDashOffset=pe&&pe.ph||0;if(pe&&pe.round)x.lineJoin='round';
+ x.globalCompositeOperation=o==null?'source-over':o==0?'destination-out':OPS[o]&&OPS[o]!='none'?OPS[o]:'source-over';
+ if(s.sh){const t=x.getTransform(),k=Math.hypot(t.a,t.b);x.shadowColor=s.sh.c;x.shadowBlur=s.sh.r*k*1.2;x.shadowOffsetX=s.sh.x*k;x.shadowOffsetY=s.sh.y*k}else if(x.shadowBlur||x.shadowOffsetX||x.shadowOffsetY||x.shadowColor!='rgba(0, 0, 0, 0)'){x.shadowColor='rgba(0,0,0,0)';x.shadowBlur=x.shadowOffsetX=x.shadowOffsetY=0}
+ const f=mf&&mf.blur?'blur('+mf.blur/2*Math.hypot(x.getTransform().a,x.getTransform().b)+'px)':'none';if(x.filter!==f)x.filter=f};
+// ---- ציורים שהיו חסרים ----
+N[B+'nDrawArc']=a=>{const x=cv(a[0]).ctx,s=use(x,a[8]),cx=(a[1]+a[3])/2,cy=(a[2]+a[4])/2,b=a[5]*Math.PI/180,d=Math.max(-360,Math.min(360,a[6]))*Math.PI/180;if(!d||a[3]<=a[1]||a[4]<=a[2])return;x.beginPath();if(a[7])x.moveTo(cx,cy);x.ellipse(cx,cy,(a[3]-a[1])/2,(a[4]-a[2])/2,0,b,b+d,d<0);if(a[7])x.closePath();paintIt(x,s)};
+N[B+'nDrawLines']=a=>{const x=cv(a[0]).ctx;use(x,a[4]);x.beginPath();for(let i=a[2];i+3<a[2]+a[3];i+=4){x.moveTo(a[1][i],a[1][i+1]);x.lineTo(a[1][i+2],a[1][i+3])}x.stroke()};
+const dot=(x,s,p,q)=>{const w=s.StrokeWidth||hair(x);x.beginPath();if(s.StrokeCap==1)x.arc(p,q,w/2,0,7);else x.rect(p-w/2,q-w/2,w,w);x.fill()};
+N[B+'nDrawPoint']=a=>{const x=cv(a[0]).ctx;dot(x,use(x,a[3]),a[1],a[2])};N[B+'nDrawPoints']=a=>{const x=cv(a[0]).ctx,s=use(x,a[4]);for(let i=a[2];i+1<a[2]+a[3];i+=2)dot(x,s,a[1][i],a[1][i+1])};
+N[B+'nDrawPaint']=a=>{const s=cv(a[0]),x=s.ctx;x.save();use(x,a[1]);const q=inv(undom(x.getTransform()));if(s.el&&q){const r=mapR(q,{left:0,top:0,right:s.el.width,bottom:s.el.height});x.fillRect(r.left-1,r.top-1,r.right-r.left+2,r.bottom-r.top+2)}x.restore()};
+N[B+'nDrawDoubleRoundRect']=a=>{const x=cv(a[0]).ctx,arr=Array.isArray(a[5]),g=v=>Array.from(v),e=(p,q)=>[p,q,p,q,p,q,p,q];const s=use(x,a[a.length-1]);const o=arr?rrect(a[1],a[2],a[3],a[4],g(a[5])):rrect(a[1],a[2],a[3],a[4],e(a[5],a[6])),i=arr?rrect(a[6],a[7],a[8],a[9],g(a[10])):rrect(a[7],a[8],a[9],a[10],e(a[11],a[12]));const p=new Path2D(svg([...o,...i]));if(s.Style==1)x.stroke(p);else x.fill(p,'evenodd')};
+N[B+'nDrawBitmapMatrix']=a=>{const i=BM.get(a[1]);if(!i||!i.img)return;const x=cv(a[0]).ctx,m=dom(mx(a[2]));x.save();if(a[3])AOSP.fx(x,st(a[3]));x.globalAlpha*=alphaOf(a[3]);x.transform(m.a,m.b,m.c,m.d,m.e,m.f);x.drawImage(tinted(i.img,a[3]&&st(a[3]),i.w,i.h),0,0,i.w,i.h);x.restore()};
+// טקסט לאורך מסלול: כל אות ממוקמת ומסובבת לפי הקו
+N[B+'nDrawTextOnPath']=a=>{const ar=Array.isArray(a[1]),T=ar?sub(a[1],a[2],a[3]):S(a[1]),k=ar?4:2,x=cv(a[0]).ctx,s=use(x,a[k+4]);const c=flat(norm(a[k]))[0];if(!c)return;x.font=font(s);x.textAlign='center';x.textBaseline='alphabetic';let d=a[k+1];const w=W(s,T);if(s.TextAlign==1)d+=(total(c)-w)/2;else if(s.TextAlign==2)d+=total(c)-w;const G_=[...T];if(/[\u0590-\u08ff]/.test(T))G_.reverse();
+ for(const g of G_){const gw=W(s,g),q=posAt(c,d+gw/2);if(d+gw/2<=total(c)){x.save();x.translate(q[0],q[1]);x.rotate(Math.atan2(q[3],q[2]));x.fillText(g,0,a[k+2]);x.restore()}d+=gw}x.textAlign='left'};
+// ---- שכבות: כל שכבה מצוירת על משטח נפרד ומוחזרת עם השקיפות והמיזוג שלה ----
+const layer=(h,al,ph)=>{const s=cv(h);const p=ph?st(ph):null;if(!s.el||!s.ctx||(al==1&&!(p&&(p.xf!=null&&p.xf!=3||p.filter)))&&!s.needL){s.ctx.save();return s.n++}
+ const c=new OffscreenCanvas(s.el.width,s.el.height),x=c.getContext('2d');x.setTransform(s.ctx.getTransform());s.ctx.save();(s.lay=s.lay||[]).push({n:s.n,ctx:s.ctx,c,al,p:p&&Object.assign({},p)});s.ctx=x;x.save();return s.n++};
+// תמיד שכבה אמיתית כשמבקשים saveLayer (כי מצבי מיזוג כמו מחיקה פועלים רק בתוכה)
+N[G+'Canvas.nSaveLayer']=a=>{const s=cv(a[0]);s.needL=true;const r=layer(a[0],alphaOf(a[5]),a[5]);s.needL=false;return r};N[G+'Canvas.nSaveLayerAlpha']=a=>{const s=cv(a[0]);s.needL=true;const r=layer(a[0],a[5]/255,0n);s.needL=false;return r};
+const pop=s=>{if(s.n<=1)return;s.n--;const L=s.lay&&s.lay[s.lay.length-1];if(L&&L.n==s.n){s.lay.pop();s.ctx=L.ctx;const x=s.ctx;x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha*=L.al;if(L.p)AOSP.fx(x,L.p);x.drawImage(L.p?tinted(L.c,L.p,L.c.width,L.c.height):L.c,0,0);x.restore();x.restore()}else s.ctx.restore()};
+N[G+'Canvas.nRestore']=a=>{pop(cv(a[0]));return true};N[G+'Canvas.nRestoreToCount']=a=>{const s=cv(a[0]);while(s.n>Math.max(1,a[1]))pop(s)};
 })();
 // ---- MotionEvent: אירוע מגע נשמר כאן; הקוד המקורי (dispatchTouchEvent / onTouchEvent) קורא ממנו ----
 (()=>{const N=AOSP.NIMPL,M='android.view.MotionEvent.';const EV=new Map();let eh=80000n;AOSP.EV=EV;
@@ -302,6 +391,11 @@ N[M+'nativeGetXCursorPosition']=a=>axis(ev(a[0]),0,0,false);N[M+'nativeGetYCurso
 })();
 // Path.approximate: נקודות לאורך המסלול (חלק יחסי מהאורך, x, y), לצורך עקומות האנימציה
 // פענוח מחרוזת צורה (כמו ב-SVG) לפקודות פשוטות עם קואורדינטות מוחלטות
+// קשת של אליפסה (מרכז, רדיוסים, זווית התחלה ואורך ברדיאנים, סיבוב) -> עקומות
+AOSP.arcCurves=(cx,cy,rx,ry,a0,da,rot=0)=>{const out=[],k=Math.max(1,Math.ceil(Math.abs(da)/(Math.PI/2)-1e-6)),d=da/k,t=4/3*Math.tan(d/4),C=Math.cos(rot),Z=Math.sin(rot),P=(x,y)=>[cx+x*rx*C-y*ry*Z,cy+x*rx*Z+y*ry*C];
+ for(let i=0;i<k;i++){const a=a0+i*d,b=a+d,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);out.push(['CubicTo',[...P(ca-t*sa,sa+t*ca),...P(cb+t*sb,sb-t*cb),...P(cb,sb)]])}return out};
+AOSP.arcEnd=(x1,y1,rx,ry,deg,la,sw,x2,y2)=>{rx=Math.abs(rx);ry=Math.abs(ry);if(!rx||!ry||x1==x2&&y1==y2)return[['LineTo',[x2,y2]]];const f=deg*Math.PI/180,c=Math.cos(f),s=Math.sin(f),dx=(x1-x2)/2,dy=(y1-y2)/2,u=c*dx+s*dy,v=c*dy-s*dx;const L=u*u/rx/rx+v*v/ry/ry;if(L>1){rx*=Math.sqrt(L);ry*=Math.sqrt(L)}
+ const q=Math.sqrt(Math.max(0,(rx*rx*ry*ry-rx*rx*v*v-ry*ry*u*u)/(rx*rx*v*v+ry*ry*u*u)))*(la==sw?-1:1),a=q*rx*v/ry,b=-q*ry*u/rx,cx=c*a-s*b+(x1+x2)/2,cy=s*a+c*b+(y1+y2)/2,t1=Math.atan2((v-b)/ry,(u-a)/rx),t2=Math.atan2((-v-b)/ry,(-u-a)/rx);let d=t2-t1;if(sw&&d<0)d+=2*Math.PI;if(!sw&&d>0)d-=2*Math.PI;return AOSP.arcCurves(cx,cy,rx,ry,t1,d,f)};
 AOSP.svgCmds=d=>{const out=[];let x=0,y=0,sx=0,sy=0,px=0,py=0,last='';const T=d.match(/[a-zA-Z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?/g)||[];let i=0,c='';
  const isN=()=>i<T.length&&!/^[a-zA-Z]$/.test(T[i]),n=()=>+T[i++]||0;
  while(i<T.length){if(!isN())c=T[i++];else if(!c){i++;continue}const u=c.toUpperCase(),r=c!=u,ox=r?x:0,oy=r?y:0;
@@ -311,7 +405,7 @@ AOSP.svgCmds=d=>{const out=[];let x=0,y=0,sx=0,sy=0,px=0,py=0,last='';const T=d.
   else if(u=='L'){x=ox+n();y=oy+n();out.push(['LineTo',[x,y]])}else if(u=='H'){x=ox+n();out.push(['LineTo',[x,y]])}else if(u=='V'){y=oy+n();out.push(['LineTo',[x,y]])}
   else if(u=='C'||u=='S'){let a,b;if(u=='C'){a=ox+n();b=oy+n()}else{const k=last=='C'||last=='S';a=k?2*x-px:x;b=k?2*y-py:y}px=ox+n();py=oy+n();x=ox+n();y=oy+n();out.push(['CubicTo',[a,b,px,py,x,y]])}
   else if(u=='Q'||u=='T'){if(u=='Q'){px=ox+n();py=oy+n()}else{const k=last=='Q'||last=='T';px=k?2*x-px:x;py=k?2*y-py:y}x=ox+n();y=oy+n();out.push(['QuadTo',[px,py,x,y]])}
-  else if(u=='A'){i+=5;x=ox+n();y=oy+n();out.push(['LineTo',[x,y]])}else i++;
+  else if(u=='A'){const rx=n(),ry=n(),rot=n();let f=[];while(f.length<2){const q=T[i++]||'0';if(/^[01]./.test(q)){f.push(+q[0]);T[--i]=q.slice(1)}else f.push(+q)}const x0=x,y0=y;x=ox+n();y=oy+n();for(const q of AOSP.arcEnd(x0,y0,rx,ry,rot,f[0],f[1],x,y))out.push(q)}else i++;
   last=u}return out};
 (()=>{const N=AOSP.NIMPL;N['android.graphics.Path.nApproximate']=a=>{const P=AOSP.pathCmds(a[0]).flatMap(c=>c[0]=='Svg'?AOSP.svgCmds(c[1][0]):[c]);const pts=[];let cx=0,cy=0;if(P.length&&P[0][0]!='MoveTo')pts.push([0,0]);
  for(const[k,v]of P){if(k=='MoveTo'){cx=v[0];cy=v[1];pts.push([cx,cy])}else if(k=='LineTo'){cx=v[0];cy=v[1];pts.push([cx,cy])}

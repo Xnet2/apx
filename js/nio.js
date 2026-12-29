@@ -45,3 +45,19 @@ class ByteBufL extends JObject{
 }
 def(['java.nio.ByteBuffer','java.nio.HeapByteBuffer','java.nio.MappedByteBuffer','java.nio.Buffer'],ByteBufL);
 for(const n of['BufferOverflowException','BufferUnderflowException','InvalidMarkException','ReadOnlyBufferException'])def('java.nio.'+n,class extends LIB['Ljava/lang/RuntimeException;']{});
+
+// java.nio.CharBuffer: עטיפה למערך תווים (משמש את הקוד המקורי לזיהוי כיוון הטקסט)
+{const ch=x=>typeof x=='string'?x.charCodeAt(0):x|0;
+class CharBufL extends JObject{
+ static wrap(a,off,len){const b=new CharBufL();b.a=typeof a=='string'?Array.from(a,c=>c.charCodeAt(0)):Array.isArray(a)?a:Array.from(txt(a),c=>c.charCodeAt(0));b.pos=off||0;b.lim=len!=null?b.pos+len:b.a.length;b.cap=b.a.length;return b}
+ static allocate(n){const a=new Array(n).fill(0);a.$t='C';return CharBufL.wrap(a)}
+ length(){return this.lim-this.pos}remaining(){return this.lim-this.pos}hasRemaining(){return this.pos<this.lim}capacity(){return this.cap}
+ charAt(i){if(i<0||i>=this.length())vm.thr('Ljava/lang/IndexOutOfBoundsException;','');return String.fromCharCode(ch(this.a[this.pos+i]))}
+ subSequence(s,e){return CharBufL.wrap(this.a,this.pos+s,e-s)}toString(){let s='';for(let i=this.pos;i<this.lim;i++)s+=String.fromCharCode(ch(this.a[i]));return s}isEmpty(){return!this.length()}
+ position(p){if(p===undefined)return this.pos;this.pos=p;return this}limit(l){if(l===undefined)return this.lim;this.lim=l;return this}
+ flip(){this.lim=this.pos;this.pos=0;return this}clear(){this.pos=0;this.lim=this.cap;return this}rewind(){this.pos=0;return this}
+ get(i){if(i===undefined){if(this.pos>=this.lim)vm.thr('Ljava/nio/BufferUnderflowException;','');i=this.pos++}return String.fromCharCode(ch(this.a[i]))}
+ put(x){const s=typeof x=='string'?x:Array.isArray(x)?x.map(c=>String.fromCharCode(ch(c))).join(''):txt(x);if(s.length>this.remaining())vm.thr('Ljava/nio/BufferOverflowException;','');for(const c of s)this.a[this.pos++]=c.charCodeAt(0);return this}
+ hasArray(){return true}array(){return this.a}arrayOffset(){return 0}
+}
+def(['java.nio.CharBuffer','java.nio.HeapCharBuffer'],CharBufL)}

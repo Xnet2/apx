@@ -21,7 +21,7 @@ class ActivityThreadL extends JObject{
  getApplication(){return APP()}get mInitialApplication(){return APP()}get mBoundApplication(){return null}getProcessName(){return host.P.pkgName}getSystemContext(){return APP()}
 }
 def('android.app.ActivityThread',ActivityThreadL);
-def('android.app.AppGlobals',{getInitialApplication:()=>APP(),getInitialPackage:()=>host.P.pkgName});
+def('android.app.AppGlobals',{getInitialApplication:()=>APP(),getInitialPackage:()=>host.P.pkgName,getIntCoreSetting:(k,d)=>d,getFloatCoreSetting:(k,d)=>d});
 // ---------- Lifecycle אמיתי (מצבים, אירועים ומשקיפים) ----------
 const enumSet=(cls,names,extra)=>{const o={};names.forEach((n,i)=>{const e=Object.assign(new JEnumV(),{n,o:i,$cn:cls},extra&&extra(n,i));o[n]=e});o.values=()=>{const a=names.map(n=>o[n]);a.$t=cls;return a};o.valueOf=n=>o[n];return o};
 class JEnumV extends JObject{name(){return this.n}ordinal(){return this.o}toString(){return this.n}compareTo(x){return this.o-x.o}hashCode(){return Str.hashCode(this.n)}}

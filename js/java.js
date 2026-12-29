@@ -191,7 +191,10 @@ class AL extends Coll{
  ensureCapacity(){}trimToSize(){}replaceAll(f){this.a=this.a.map(x=>vm.call(f,'apply',[x]))}
  addFirst(x){this.a.unshift(x)}addLast(x){this.a.push(x)}getFirst(){if(!this.a.length)vm.thr('Ljava/util/NoSuchElementException;','');return this.a[0]}getLast(){if(!this.a.length)vm.thr('Ljava/util/NoSuchElementException;','');return this.a[this.a.length-1]}
  removeFirst(){if(!this.a.length)vm.thr('Ljava/util/NoSuchElementException;','');return this.a.shift()}removeLast(){return this.a.pop()}
- peek(){return this.a[0]??null}peekFirst(){return this.a[0]??null}peekLast(){return this.a[this.a.length-1]??null}poll(){return this.a.length?this.a.shift():null}pollFirst(){return this.poll()}pollLast(){return this.a.length?this.a.pop():null}
+ peek(){return this.a[0]??null}peekFirst(){return this.a[0]??null}peekLast(){return this.a[this.a.length-1]??null}poll(ms,u){return this.$timed(ms,u,()=>this.a.shift())}pollFirst(ms,u){return this.poll(ms,u)}pollLast(ms,u){return this.$timed(ms,u,()=>this.a.pop())}
+ // תור חוסם: poll עם זמן ו-take מחכים באמת בחוט רקע
+ $timed(ms,u,f){if(this.a.length){if(ms!==undefined)vm.unblock();return f()}if(ms===undefined)return null;const b=u&&(u.$b||u),n=Number(ms);vm.block(b&&b.toMillis?Number(b.toMillis(n)):n);return null}
+ take(){return this.$timed(1e12,null,()=>this.a.shift())}takeFirst(){return this.take()}takeLast(){return this.$timed(1e12,null,()=>this.a.pop())}put(x){this.offer(x)}putFirst(x){this.offerFirst(x)}putLast(x){this.offer(x)}remainingCapacity(){return 2147483647}drainTo(c,n){const l=this.a.splice(0,n===undefined?this.a.length:n);for(const x of l)vm.call(c,'add',[x]);return l.length}
  offer(x){this.a.push(x);return true}offerFirst(x){this.a.unshift(x);return true}offerLast(x){this.a.push(x);return true}push(x){this.a.unshift(x)}pop(){if(!this.a.length)vm.thr('Ljava/util/NoSuchElementException;','');return this.a.shift()}element(){return this.getFirst()}
  descendingIterator(){return new Iter(this.a.slice().reverse(),null)}
  // Stack

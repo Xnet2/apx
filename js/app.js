@@ -215,7 +215,7 @@ const host={
   if(window.AOSP&&AOSP.ON()&&AOSP.fz){try{AOSP.install();this.log('I','','מצב ניסיוני: רכיבי אנדרואיד המקוריים נטענו ('+AOSP.names.length+' מחלקות)')}catch(e){console.error(e);this.log('E','','טעינת רכיבי אנדרואיד המקוריים נכשלה: '+(e.message||e))}}
   for(const k of Object.keys(drawCache))delete drawCache[k];for(const k of Object.keys(services))delete services[k];for(const k of Object.keys(PREFS))delete PREFS[k];_app=null;_mh=null;
   AM.stack=[];AM.services.clear();AM.receivers=[];AM.bound.clear();AM.lcb=null;
-  const t=P.app&&P.app.attrs.theme;this.appTheme=t&&t.t==1&&(t.d>>>24)!=1?t.d:0;RS.themeMap={};if(this.appTheme)RS.setTheme(this.appTheme);
+  const t=P.app&&P.app.attrs.theme;this.appTheme=t&&t.t==1&&((t.d>>>24)!=1||P.$aosp&&AOSP.ON())?t.d:0;if(!this.appTheme&&P.$aosp&&AOSP.ON())this.appTheme=AOSP.sysTheme();RS.themeMap={};if(this.appTheme)RS.setTheme(this.appTheme);
   // אייקון
   const ic=P.app&&P.app.attrs.icon;this.iconDrawable=ic&&ic.t==1?loadDrawable(ic.d):null;this.iconUrl=this.iconDrawable?this.iconDrawable.url():'';if(!this.iconUrl&&this.iconDrawable){const c=this.iconDrawable.css();this.iconUrl=''}
   $('#appIcon').src=this.iconUrl||'';$('#appName').textContent=P.label;$('#appVer').textContent=(P.versionName?'גרסה '+P.versionName+' • ':'')+P.pkgName;$('#appCard').hidden=false;$('#introCard').hidden=true;document.title=P.label+' – מריץ אפליקציות';

@@ -40,13 +40,19 @@ function destReg(I,pc){const w=I[pc],op=w&255,A=(w>>8)&15,AA=w>>8;
  if(op>=0x2d&&op<=0x31)return AA;if(op>=0x44&&op<=0x4a)return AA;if(op>=0x52&&op<=0x58)return A;if(op>=0x60&&op<=0x66)return AA;
  if(op>=0x7b&&op<=0x8f)return A;if(op>=0x90&&op<=0xaf)return AA;if(op>=0xb0&&op<=0xcf)return A;if(op>=0xd0&&op<=0xd7)return A;if(op>=0xd8&&op<=0xe2)return AA;return-1}
 // זיהוי קבועים שהם בעצם float/double (ב-Dalvik קבוע הוא רק ביטים)
+// פקודות שכותבות מספר כפול (תופס שני אוגרים, ולכן דורס גם את האוגר הבא)
+const WIDE=o=>o>=4&&o<=6||o==0x0b||o>=0x16&&o<=0x19||o==0x45||o==0x53||o==0x61||[0x7d,0x7e,0x80,0x81,0x83,0x86,0x88,0x89,0x8b].includes(o)||o>=0x9b&&o<=0xa5||o>=0xab&&o<=0xaf||o>=0xbb&&o<=0xc5||o>=0xcb&&o<=0xcf;
 function floatConsts(m){
  const I=m.code.insns,n=I.length,out=new Uint8Array(n),d=m.d;let any=0;
- const use=(pc,reg,dp=0)=>{
-  for(let k=0;k<400&&pc<n;k++){
+ // תשובה: 1=float 2=double 3=אובייקט 0=מספר שלם, -1=אין מידע במסלול הזה (ואז בודקים גם את ההסתעפויות)
+ const L=o=>I[o]|(I[o+1]<<16);let seen=null,left=0;
+ const br=(to,reg,dp)=>{if(left<=0||to<0||to>=n||seen.has(to*65536+reg))return-1;const r=use(to,reg,dp);return r==3?-1:r};
+ const use=(pc,reg,dp=0)=>{const alt=[];const r=use1(pc,reg,dp,alt);if(r!=-1)return r;for(const to of alt){const q=br(to,reg,dp);if(q!=-1)return q}return-1};
+ const use1=(pc,reg,dp,alt)=>{
+  while(pc>=0&&pc<n&&left-->0){const sk=pc*65536+reg;if(seen.has(sk))return-1;seen.add(sk);
    const w=I[pc],op=w&255,A=(w>>8)&15,B=w>>12,AA=w>>8;
    // העתקה לאוגר אחר (move): בודקים גם איך העותק משמש
-   if(dp<3&&op>=0x01&&op<=0x06){const src=op==1||op==4?B:op==2||op==5?I[pc+1]:I[pc+2],dst=op==1||op==4?A:op==2||op==5?AA:I[pc+1];if(src==reg&&dst!=reg){const r=use(pc+isz(I,pc),dst,dp+1);if(r)return r}}
+   if(dp<3&&op>=0x01&&op<=0x06){const src=op==1||op==4?B:op==2||op==5?I[pc+1]:I[pc+2],dst=op==1||op==4?A:op==2||op==5?AA:I[pc+1];if(src==reg&&dst!=reg){const r=use(pc+isz(I,pc),dst,dp+1);if(r>0)return r}}
    // שימוש כמספר: גודל מערך, אינדקס, או ערך במערך שאינו אובייקט
    if(op==0x23&&B==reg)return 0;if(op==0x21&&B==reg)return 3;
    if(op>=0x44&&op<=0x51){if((I[pc+1]>>8)==reg)return 0;if((I[pc+1]&255)==reg)return 3;if(AA==reg)return op==0x4d?3:0}
@@ -54,14 +60,14 @@ function floatConsts(m){
    if(op>=0x52&&op<=0x5f&&B==reg)return 3;
    // האוגר נדרס בלי שנקרא: אין מידע
    if(op>=0xa6&&op<=0xaf){const b=I[pc+1]&255,c=I[pc+1]>>8;if(b==reg||c==reg||(op>=0xab&&(b+1==reg||c+1==reg)))return op<=0xaa?1:2}
-   else if(op>=0xc6&&op<=0xcf){if(A==reg||B==reg)return op<=0xca?1:2;if(AA==reg)return 0}
+   else if(op>=0xc6&&op<=0xcf){if(A==reg||B==reg)return op<=0xca?1:2}
    else if(op>=0x2d&&op<=0x30){const b=I[pc+1]&255,c=I[pc+1]>>8;if(b==reg||c==reg)return op<=0x2e?1:2}
-   else if(op>=0x7b&&op<=0x8f){if(B==reg)return op==0x7f||op==0x87||op==0x88||op==0x89?1:op==0x80||op==0x8a||op==0x8b||op==0x8c?2:0;if(A==reg)return 0}
+   else if(op>=0x7b&&op<=0x8f){if(B==reg)return op==0x7f||op==0x87||op==0x88||op==0x89?1:op==0x80||op==0x8a||op==0x8b||op==0x8c?2:0}
    else if(op>=0x6e&&op<=0x78&&op!=0x73){
     const rg=op>=0x74,mr=d.method(I[pc+1]),cr=I[pc+2],cnt=rg?AA:B;
     const rs=rg?Array.from({length:cnt},(_,i)=>cr+i):[cr&15,(cr>>4)&15,(cr>>8)&15,cr>>12,A].slice(0,cnt);
     const ts=[];if(op!=0x71&&op!=0x77)ts.push('L');for(const p of mr.proto.params){ts.push(p);if(p=='J'||p=='D')ts.push('-')}
-    const i=rs.indexOf(reg);if(i>=0)return ts[i]=='F'?1:ts[i]=='D'?2:i==0&&op!=0x71&&op!=0x77?0:ts[i][0]=='L'||ts[i][0]=='['?3:0;
+    const i=rs.indexOf(reg);if(i>=0&&ts[i]=='-')return-1;if(i>=0)return ts[i]=='F'?1:ts[i]=='D'?2:i==0&&op!=0x71&&op!=0x77?0:ts[i][0]=='L'||ts[i][0]=='['?3:0;
    }
    else if(op==0x59||op==0x5a||op==0x5b){if(A==reg){const t=d.field(I[pc+1]).type;return t=='F'?1:t=='D'?2:t[0]=='L'||t[0]=='['?3:0}}
    else if(op==0x67||op==0x68||op==0x69){if(AA==reg){const t=d.field(I[pc+1]).type;return t=='F'?1:t=='D'?2:t[0]=='L'||t[0]=='['?3:0}}
@@ -70,16 +76,18 @@ function floatConsts(m){
    else if(op==0x4d){if(AA==reg)return 3}
    else if(op==0x1f){if(AA==reg)return 3}
    else if(op==0x07){if(B==reg)return 3}else if(op==0x08){if(I[pc+1]==reg)return 3}
-   if(op>=0x12&&op<=0x19&&(op==0x12?A:AA)==reg)return 0;
-   if((op>=0x0e&&op<=0x11)||op==0x27)return 0;
+   if(op>=0x12&&op<=0x19&&(op==0x12?A:AA)==reg)return-1;
+   if((op>=0x0e&&op<=0x11)||op==0x27)return-1;
+   if(op>=0x32&&op<=0x3d)alt.push(pc+S16(I[pc+1]));
+   if(op==0x2b||op==0x2c){const q=pc+L(pc+1),z=I[q+1],o=op==0x2b?q+4:q+2+z*2;for(let i=0;i<z;i++)alt.push(pc+L(o+i*2))}
    if(op==0x28){pc+=(w>>8)<<24>>24;continue}if(op==0x29){pc+=S16(I[pc+1]);continue}if(op==0x2a){pc+=I[pc+1]|(I[pc+2]<<16);continue}
-   if(op>=0x0a&&op<=0x0d&&AA==reg)return 0;
-   {const dd=destReg(I,pc);if(dd==reg)return 0}
+   if(op>=0x0a&&op<=0x0d&&AA==reg)return-1;
+   {const dd=destReg(I,pc);if(dd==reg||dd>=0&&dd+1==reg&&WIDE(op))return-1}
    pc+=isz(I,pc);
   }
-  return 0;
+  return-1;
  };
- for(let pc=0;pc<n;){const w=I[pc],op=w&255;if(op>=0x12&&op<=0x19){const t=use(pc+isz(I,pc),op==0x12?(w>>8)&15:w>>8);if(t){out[pc]=t;any=1}}pc+=isz(I,pc)}
+ for(let pc=0;pc<n;){const w=I[pc],op=w&255;if(op>=0x12&&op<=0x19){seen=new Set();left=20000;const t=use(pc+isz(I,pc),op==0x12?(w>>8)&15:w>>8);if(t>0){out[pc]=t;any=1}}pc+=isz(I,pc)}
  return any?out:null;
 }
 // לכל בדיקת if-eqz/if-nez: מה יכול להגיע לאוגר? באנדרואיד null ו-0 נבדקים באותה פקודה, ואצלנו Integer מקופסה
@@ -280,6 +288,9 @@ class VM{
  // הכנת חוט שיריץ מתודה מסוימת (ללא הרצה סינכרונית)
  threadCall(th,o,name){o=o.$app||o;if(!o.$c)return false;const m=this.findByName(o.$c,name,0);if(!m)return false;this.pushFrame(th,m,[o]);return true}
  sleep(ms){const th=this.cur;if(th&&!th.sync){th.sleep=Math.max(0,ms|0);th.yieldReq=true}}
+ // המתנה עד שתנאי מתקיים (תור ריק וכד'): הפקודה עצמה מורצת שוב אחרי הפסקה קצרה. מחזיר false אם אי אפשר לחכות או שהזמן עבר
+ block(ms){const th=this.cur;if(!th||th.sync)return false;const now=performance.now();if(th.until==null)th.until=now+ms;const l=th.until-now;if(l<=0){th.until=null;return false}th.sleep=Math.max(1,Math.min(l,40));th.yieldReq=true;th.again=true;return true}
+ unblock(){if(this.cur)this.cur.until=null}
  stop(){this.stopped=true;for(const t of this.threads){t.dead=true;clearTimeout(t.timer)}this.threads.clear()}
  // ---------- קריאה ממקום כלשהו בקוד ----------
  invoke(kind,mr,a,th){
@@ -486,7 +497,7 @@ class VM{
         // new String(...)/new Integer(...): להחליף את ה"מציין מקום" בערך האמיתי
         if(mr.name=='<init>'&&a[0]&&a[0].$val){const ph=a[0],v=ph.$v;for(let i=0;i<r.length;i++)if(r[i]===ph)r[i]=v}
         th.ret=res;pc+=3;
-        if(th.yieldReq){th.yieldReq=false;f.pc=pc;return'yield'}
+        if(th.yieldReq){th.yieldReq=false;if(th.again){th.again=false;pc-=3}f.pc=pc;return'yield'}
         break}
        if(op>=0x7b&&op<=0x8f){r[A]=U1[op-0x7b](r[B]);pc++;break}
        if(op>=0x90&&op<=0xaf){r[AA]=this.bin(op-0x90,r[I[pc+1]&255],r[I[pc+1]>>8]);pc+=2;break}
