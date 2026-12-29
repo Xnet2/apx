@@ -32,7 +32,7 @@ async function draw(){const g=$('#lgrid');if(!g)return;
 async function remove(a){if(!confirm('להסיר את "'+a.label+'" ממסך הבית? ההגדרות שהאפליקציה שמרה יישארו.'))return;await del(a.pkg);draw()}
 async function open(pkg){
  // האפליקציה שכבר רצה ברקע: חוזרים אליה
- if(host.P&&host.P.pkgName==pkg&&window.vm&&AM.top()&&host.bg){$('#welcome').hidden=true;host.bg=false;const t=AM.top();vm.safe(()=>{vm.call(t.$J,'onRestart',[]);vm.call(t.$J,'onStart',[]);vm.call(t.$J,'onResume',[])});host.showActivity(t);return}
+ if(host.P&&host.P.pkgName==pkg&&window.vm&&AM.top()&&host.bg){$('#welcome').hidden=true;host.bg=false;const t=AM.top();vm.safe(()=>{vm.call(t.$J,'onRestart',[]);AM.lc(t,'Start');AM.lc(t,'Resume')});host.showActivity(t);return}
  const a=await get(pkg);if(!a){draw();return}
  a.t=Date.now();put(a);host.load(a.buf.slice(0),a.name||a.label)}
 
@@ -48,7 +48,7 @@ host.load=async function(file,name){
 
 // ---------- כפתור הבית: מסך הבית עם כל האפליקציות ----------
 host.homeScreen=function(closed){const area=$('#appArea');area.querySelectorAll(':scope>.actwrap,:scope>.home').forEach(e=>e.remove());
- if(!closed){const t=window.AM&&AM.top();if(t){vm.safe(()=>{vm.call(t.$J,'onPause',[]);vm.call(t.$J,'onStop',[])});this.bg=true}}else this.bg=false;
+ if(!closed){const t=window.AM&&AM.top();if(t){vm.safe(()=>{AM.lc(t,'Pause');AM.lc(t,'Stop')});this.bg=true}}else this.bg=false;
  $('#welcome').hidden=false;$('#sb').classList.remove('hide');draw()};
 // כשאין אפליקציה פתוחה, גם כפתור הבית מחזיר למסך הבית
 $('#navHome').addEventListener('click',()=>{if(!(window.vm&&AM.top()))host.homeScreen(true)});

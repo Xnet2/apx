@@ -68,9 +68,9 @@ const host={
  statusBar(o){const a=o&&o.win?o:AM.top();if(!a)return;const sb=$('#sb'),w=a.win;const full=(w.flags&1024)||a.noStatus;sb.classList.toggle('hide',!!full);
   const c=w.sb!=null?colorCss(w.sb):a.sbDefault||'#000';sb.style.background=c;const m=/rgba\((\d+),(\d+),(\d+)/.exec(c);const light=m?(m[1]*.3+m[2]*.59+m[3]*.11)>170:false;sb.classList.toggle('light',light)},
  appClosed(){this.homeScreen(true)},
- homeScreen(closed){const area=$('#appArea');area.querySelectorAll(':scope>.actwrap').forEach(e=>e.remove());if(!closed){const t=AM.top();if(t){vm.safe(()=>{vm.call(t.$J,'onPause',[]);vm.call(t.$J,'onStop',[])});this.bg=true}}
+ homeScreen(closed){const area=$('#appArea');area.querySelectorAll(':scope>.actwrap').forEach(e=>e.remove());if(!closed){const t=AM.top();if(t){vm.safe(()=>{AM.lc(t,'Pause');AM.lc(t,'Stop')});this.bg=true}}
   const h=document.createElement('div');h.className='home';const i=document.createElement('img');i.src=this.iconUrl||'';const s=document.createElement('span');s.textContent=this.P.label;const n=document.createElement('small');n.textContent=closed?'האפליקציה נסגרה. לחצו על הסמל כדי לפתוח שוב':'לחצו על הסמל כדי לחזור לאפליקציה';n.style.opacity='.8';
-  i.onclick=()=>{h.remove();if(this.bg&&AM.top()){this.bg=false;const t=AM.top();vm.safe(()=>{vm.call(t.$J,'onRestart',[]);vm.call(t.$J,'onStart',[]);vm.call(t.$J,'onResume',[])});this.showActivity(t)}else this.restart()};h.append(i,s,n);area.append(h);$('#sb').classList.remove('hide');$('#sb').style.background='#000'},
+  i.onclick=()=>{h.remove();if(this.bg&&AM.top()){this.bg=false;const t=AM.top();vm.safe(()=>{vm.call(t.$J,'onRestart',[]);AM.lc(t,'Start');AM.lc(t,'Resume')});this.showActivity(t)}else this.restart()};h.append(i,s,n);area.append(h);$('#sb').classList.remove('hide');$('#sb').style.background='#000'},
  exitApp(){AM.stack=[];this.homeScreen(true);throw Object.assign(new Error('האפליקציה יצאה'),{fatal:true,exit:true})},
  // ---------- קריסה ----------
  crash(e,th){
@@ -199,6 +199,8 @@ const host={
    if(!P.mainActivity)throw new Error('לא נמצא מסך ראשי (Activity) באפליקציה');
    await this.maybeSql();
    // מצב ניסיוני: רכיבי המסך המקוריים של אנדרואיד
+   // אפליקציות שבנויות כדף אינטרנט (קפסיטור, קורדובה) רצות תמיד במצב הרגיל
+   if(window.AOSP)AOSP.web=Object.keys(P.owner).some(n=>/^assets\/(capacitor\.config\.json|(public|www)\/index\.html)$/.test(n));
    if(window.AOSP&&AOSP.ON())await AOSP.fetchFramework('aosp/framework.zip?v=20261229',s=>{const p=box.querySelector('p');if(p)p.textContent=s});
    // אפליקציות Jetpack Compose: נתמכות (ציור דרך שכבות, טקסט, מגע והקלדה). הפתיחה הראשונה איטית יותר
    const compose=P.dex.some(d=>d.classNames().some(c=>c.startsWith('Landroidx/compose/ui/platform/')));

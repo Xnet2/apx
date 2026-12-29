@@ -95,7 +95,8 @@ Object.assign(View.prototype,{requestApplyInsets(){},dispatchApplyWindowInsets(i
 LIB['Ljava/util/Collections;'].newSetFromMap=()=>{const s=new(LIB['Ljava/util/HashSet;'])();s.$init();return s};
 Object.assign(LIB['Landroidx/tracing/Trace;'],{truncatedTraceSectionLabel:s=>s});
 LifeReg.prototype.getInternalScopeRef=function(){return this.internalScopeRef};
-ContextL.prototype.registerActivityLifecycleCallbacks=AppL.prototype.registerActivityLifecycleCallbacks;ContextL.prototype.unregisterActivityLifecycleCallbacks=function(){};
+ContextL.prototype.registerActivityLifecycleCallbacks=AppL.prototype.registerActivityLifecycleCallbacks;ContextL.prototype.unregisterActivityLifecycleCallbacks=AppL.prototype.unregisterActivityLifecycleCallbacks;
+ActivityL.prototype.registerActivityLifecycleCallbacks=function(c){(this.$lcb||(this.$lcb=[])).push(c)};ActivityL.prototype.unregisterActivityLifecycleCallbacks=function(c){if(this.$lcb)this.$lcb=this.$lcb.filter(x=>x!==c)};
 Object.assign(LIB['Ljava/lang/Byte;'],{TYPE:JClass.of('B')});Object.assign(LIB['Ljava/lang/Short;'],{TYPE:JClass.of('S')});Object.assign(LIB['Ljava/lang/Character;'],{TYPE:JClass.of('C')});
 LIB['Ljava/lang/Void;'].TYPE=JClass.of('V');
 // אוספים שנוצרו דרך מחלקת-בת של האפליקציה לפני שהבנאי רץ

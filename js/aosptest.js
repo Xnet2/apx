@@ -130,7 +130,7 @@ A.screen=async(name,w=360)=>{document.getElementById('aospout')?.remove();A.show
 A.cause=()=>{let o=A.err&&A.err.o;for(let i=0;i<8&&o;i++){if(o.$js)break;const c=vm.call(o,'getCause',[]);if(!c||c===o)break;o=c}return o?txt(vm.call(o,'toString',[]))+(o.$js?' '+String(o.$js.stack).slice(0,400):''):''};
 
 // ======== מצב ניסיוני במריץ עצמו: מסכי האפליקציה נבנים ומצוירים בקוד המקורי של אנדרואיד ========
-A.ON=()=>localStorage.getItem('apx:aosp')=='1';
+A.ON=()=>!A.web&&localStorage.getItem('apx:aosp')=='1';
 // הורדה חד-פעמית של חבילת המערכת (קוד, טבלת משאבים, קובצי עיצוב), לפני שהאפליקציה מתחילה
 A.fetchFramework=async(url,onStep)=>{if(A.fz)return A.fz;onStep&&onStep('מוריד את רכיבי אנדרואיד המקוריים (פעם אחת, כ-12 מגה)…');
  const z=new Zip(await fetch(url).then(r=>{if(!r.ok)throw new Error('לא הצלחתי להוריד את רכיבי אנדרואיד');return r.arrayBuffer()}));

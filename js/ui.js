@@ -408,7 +408,7 @@ class ViewGroup extends View{
   host.relayoutSoon();
  }
  // פריסה שהאפליקציה כתבה בעצמה (ViewGroup עם onMeasure ו-onLayout): מריצים אותה וממקמים את הילדים לפיה
- tickOwn(){if(this.ownLay===undefined)this.ownLay=!!this.$app&&!this.composeHost&&plainGroup(this.$app.$c)&&vm.hasOwn(this.$J,'onLayout');if(this.ownLay&&!this.composeHost)this.layoutOwn()}
+ tickOwn(){if(this.ownLay===undefined)this.ownLay=!!this.$app&&!this.composeHost&&!(this.kids[0]&&this.kids[0].composeHost)&&plainGroup(this.$app.$c)&&vm.hasOwn(this.$J,'onLayout');if(this.ownLay&&!this.composeHost&&!(this.kids[0]&&this.kids[0].composeHost))this.layoutOwn()}
  layoutOwn(){const e=this.el,pe=e.parentElement;if(!e.isConnected||!pe||!pe.clientWidth)return;const lp=this.lp||{width:MATCH,height:WRAP},pc=getComputedStyle(pe),AW=pe.clientWidth-parseFloat(pc.paddingLeft)-parseFloat(pc.paddingRight);
   const wrapW=lp.width==WRAP,W=wrapW?Math.floor(AW):e.clientWidth,H=lp.height>0?lp.height:lp.height==MATCH?e.clientHeight:0;
   const key=[W,H,...this.kids.map(k=>[k.vis,k.lp&&k.lp.width,k.lp&&k.lp.height,k.pad,k.el.innerHTML].join())].join('|');if(key===this.ownKey||!W)return;this.ownKey=key;

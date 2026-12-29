@@ -252,7 +252,7 @@ class VM{
  // קריאה לפי שם על אובייקט (למשל listener.onClick(view)). מחזיר undefined אם אין מתודה כזו
  call(o,name,args=[]){
   if(o==null)return;o=o.$app||o;
-  if(o.$c){const m=this.findByName(o.$c,name,args.length);if(m)return this.fromJava(m.ret,this.callM(m,[o,...args]));
+  if(o.$c){const m=this.findByName(o.$c,name,args.length);if(m){for(let i=0;i<args.length;i++){const x=args[i];if(x&&x.$app&&x.$app!==x){if(!Object.isFrozen(args))args=args.slice();args[i]=x.$app}}return this.fromJava(m.ret,this.callM(m,[o,...args]))}
    if(o.$b&&typeof o.$b[name]=='function')return o.$b[name](...args);return}
   if(typeof o[name]=='function')return o[name](...args);
  }

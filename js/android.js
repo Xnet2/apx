@@ -83,10 +83,10 @@ def(['java.nio.file.Files'],{readAllBytes:p=>{const b=VFS.read(p.p);if(!b)vm.thr
 def('java.nio.file.Paths',{get:(a,...r)=>{const f=new FileL();f.$init([a,...r.flat()].join('/'));return f}});
 // ---------- Uri ----------
 class UriL extends JObject{
- static parse(s){const u=new UriL();u.s=txt(s);return u}static fromFile(f){return UriL.parse('file://'+f.p)}static fromParts(sc,ssp,fr){return UriL.parse(sc+':'+ssp+(fr?'#'+fr:''))}static withAppendedPath(b,p){return UriL.parse(b.s.replace(/\/$/,'')+'/'+encodeURIComponent(p))}static encode(s){return encodeURIComponent(s)}static decode(s){try{return decodeURIComponent(s)}catch(e){return s}}
+ static parse(s){const u=new UriL();u.s=txt(s);return u}static fromFile(f){return UriL.parse('file://'+f.p)}static fromParts(sc,ssp,fr){return UriL.parse(sc+':'+ssp+(fr?'#'+fr:''))}static withAppendedPath(b,p){return UriL.parse(b.s.replace(/\/$/,'')+'/'+txt(p))}static encode(s){return encodeURIComponent(s)}static decode(s){try{return decodeURIComponent(s)}catch(e){return s}}
  get $uri(){return true}
  u(){try{return new URL(this.s)}catch(e){return null}}
- toString(){return this.s}getScheme(){const m=/^([a-zA-Z][\w+.-]*):/.exec(this.s);return m?m[1]:null}getHost(){const u=this.u();return u?u.hostname||null:null}getPath(){const u=this.u();if(!u)return this.s;return decodeURIComponent(u.pathname)}getEncodedPath(){const u=this.u();return u?u.pathname:this.s}getLastPathSegment(){const p=this.getPath();return p?decodeURIComponent(p.split('/').filter(Boolean).pop()||''):null}getPathSegments(){return listOf((this.getPath()||'').split('/').filter(Boolean))}
+ toString(){return this.s}getScheme(){const m=/^([a-zA-Z][\w+.-]*):/.exec(this.s);return m?m[1]:null}getHost(){const u=this.u();return u?u.hostname||null:null}getPath(){const u=this.u();if(!u)return this.s;return decodeURIComponent(u.pathname)}getEncodedPath(){const u=this.u();return u?u.pathname:this.s}getLastPathSegment(){const p=this.getPath();return p?decodeURIComponent(p.split('/').filter(Boolean).pop()||'')||null:null}getPathSegments(){return listOf((this.getPath()||'').split('/').filter(Boolean))}
  getQuery(){const u=this.u();return u&&u.search?decodeURIComponent(u.search.slice(1)):null}getQueryParameter(k){const u=this.u();return u?u.searchParams.get(k):null}getQueryParameterNames(){const u=this.u();const s=new HS();s.$init(u?[...u.searchParams.keys()]:[]);return s}getQueryParameters(k){const u=this.u();return listOf(u?u.searchParams.getAll(k):[])}getBooleanQueryParameter(k,d){const v=this.getQueryParameter(k);return v==null?d:v!='false'&&v!='0'}
  getPort(){const u=this.u();return u&&u.port?+u.port:-1}getFragment(){const u=this.u();return u&&u.hash?u.hash.slice(1):null}getAuthority(){const u=this.u();return u?u.host:null}getSchemeSpecificPart(){return this.s.replace(/^[a-zA-Z][\w+.-]*:/,'')}getUserInfo(){return null}getEncodedQuery(){const u=this.u();return u&&u.search?u.search.slice(1):null}getEncodedAuthority(){return this.getAuthority()}getEncodedFragment(){return this.getFragment()}getEncodedSchemeSpecificPart(){return this.getSchemeSpecificPart()}
  isAbsolute(){return!!this.getScheme()}isRelative(){return!this.getScheme()}isHierarchical(){return true}isOpaque(){return false}normalizeScheme(){return this}equals(o){return o&&o.s===this.s}hashCode(){return Str.hashCode(this.s)}compareTo(o){return Str.compareTo(this.s,o.s)}
@@ -286,10 +286,10 @@ const mkFile=p=>{const f=new FileL();f.$init(p);return f};
 def(['android.content.Context','android.content.ContextWrapper','android.view.ContextThemeWrapper','androidx.appcompat.view.ContextThemeWrapper'],ContextL);
 Object.assign(ContextL,{MODE_PRIVATE:0,MODE_APPEND:0x8000,MODE_WORLD_READABLE:1,MODE_WORLD_WRITEABLE:2,MODE_MULTI_PROCESS:4,BIND_AUTO_CREATE:1,BIND_IMPORTANT:64,RECEIVER_EXPORTED:2,RECEIVER_NOT_EXPORTED:4,RECEIVER_VISIBLE_TO_INSTANT_APPS:1,
  ACTIVITY_SERVICE:'activity',ALARM_SERVICE:'alarm',AUDIO_SERVICE:'audio',CLIPBOARD_SERVICE:'clipboard',CONNECTIVITY_SERVICE:'connectivity',INPUT_METHOD_SERVICE:'input_method',KEYGUARD_SERVICE:'keyguard',LAYOUT_INFLATER_SERVICE:'layout_inflater',LOCATION_SERVICE:'location',NOTIFICATION_SERVICE:'notification',POWER_SERVICE:'power',SENSOR_SERVICE:'sensor',TELEPHONY_SERVICE:'phone',VIBRATOR_SERVICE:'vibrator',VIBRATOR_MANAGER_SERVICE:'vibrator_manager',WIFI_SERVICE:'wifi',WINDOW_SERVICE:'window',DOWNLOAD_SERVICE:'download',BATTERY_SERVICE:'batterymanager',CAMERA_SERVICE:'camera',DISPLAY_SERVICE:'display',JOB_SCHEDULER_SERVICE:'jobscheduler',STORAGE_SERVICE:'storage',USAGE_STATS_SERVICE:'usagestats',DEVICE_POLICY_SERVICE:'device_policy',UI_MODE_SERVICE:'uimode',SEARCH_SERVICE:'search',ACCESSIBILITY_SERVICE:'accessibility',BLUETOOTH_SERVICE:'bluetooth',MEDIA_SESSION_SERVICE:'media_session',USER_SERVICE:'user',APPWIDGET_SERVICE:'appwidget',TELECOM_SERVICE:'telecom',SHORTCUT_SERVICE:'shortcut',ROLE_SERVICE:'role',MEDIA_PROJECTION_SERVICE:'media_projection',NFC_SERVICE:'nfc',WALLPAPER_SERVICE:'wallpaper',TEXT_SERVICES_MANAGER_SERVICE:'textservices',DROPBOX_SERVICE:'dropbox',APP_OPS_SERVICE:'appops',FINGERPRINT_SERVICE:'fingerprint',BIOMETRIC_SERVICE:'biometric',CAPTIONING_SERVICE:'captioning',CONSUMER_IR_SERVICE:'consumer_ir',PRINT_SERVICE:'print',RESTRICTIONS_SERVICE:'restrictions',TELEPHONY_SUBSCRIPTION_SERVICE:'telephony_subscription_service',CARRIER_CONFIG_SERVICE:'carrier_config',HARDWARE_PROPERTIES_SERVICE:'hardware_properties',NETWORK_STATS_SERVICE:'netstats',SYSTEM_HEALTH_SERVICE:'systemhealth',COMPANION_DEVICE_SERVICE:'companiondevice',WIFI_P2P_SERVICE:'wifip2p',LAUNCHER_APPS_SERVICE:'launcherapps',INPUT_SERVICE:'input',MIDI_SERVICE:'midi',STATUS_BAR_SERVICE:'statusbar'});
-class AppL extends ContextL{onCreate(){}onTerminate(){}onLowMemory(){}onTrimMemory(){}registerActivityLifecycleCallbacks(c){(AM.lcb||(AM.lcb=[])).push(c)}unregisterActivityLifecycleCallbacks(){}registerComponentCallbacks(){}onConfigurationChanged(){}static getProcessName(){return host.P.pkgName}}
+class AppL extends ContextL{onCreate(){}onTerminate(){}onLowMemory(){}onTrimMemory(){}registerActivityLifecycleCallbacks(c){(AM.lcb||(AM.lcb=[])).push(c)}unregisterActivityLifecycleCallbacks(c){if(AM.lcb)AM.lcb=AM.lcb.filter(x=>x!==c)}registerComponentCallbacks(){}onConfigurationChanged(){}static getProcessName(){return host.P.pkgName}}
 def(['android.app.Application','androidx.multidex.MultiDexApplication','android.support.multidex.MultiDexApplication'],AppL);
 let _app=null;const APP=()=>{if(_app)return _app.$J;_app=new AppL();return _app.$J};
-const APPINFO=()=>({packageName:host.P.pkgName,targetSdkVersion:34,minSdkVersion:21,flags:host.rtl?1<<22:0,hasRtlSupport(){return!!host.rtl},uid:10123,dataDir:'/data/user/0/'+host.P.pkgName,sourceDir:'/data/app/'+host.P.pkgName+'/base.apk',publicSourceDir:'/data/app/'+host.P.pkgName+'/base.apk',nativeLibraryDir:'/data/app/'+host.P.pkgName+'/lib',processName:host.P.pkgName,name:null,icon:0,labelRes:0,theme:0,enabled:true,$cn:'Landroid/content/pm/ApplicationInfo;',loadLabel:()=>host.P.label,loadIcon:()=>host.appIcon(),metaData:null,category:-1});
+const APPINFO=()=>({packageName:host.P.pkgName,targetSdkVersion:34,minSdkVersion:21,flags:host.rtl?1<<22:0,hasRtlSupport(){return!!host.rtl},uid:10123,dataDir:'/data/user/0/'+host.P.pkgName,sourceDir:'/data/app/'+host.P.pkgName+'/base.apk',publicSourceDir:'/data/app/'+host.P.pkgName+'/base.apk',nativeLibraryDir:'/data/app/'+host.P.pkgName+'/lib',processName:host.P.pkgName,name:null,icon:0,labelRes:0,nonLocalizedLabel:host.P.label,theme:0,enabled:true,$cn:'Landroid/content/pm/ApplicationInfo;',loadLabel:()=>host.P.label,loadIcon:()=>host.appIcon(),metaData:null,category:-1});
 // ---------- PackageManager ----------
 const PM={$cn:'Landroid/content/pm/PackageManager;',
  getPackageInfo(p,f){const pkg=txt(p&&p.getPackageName?p.getPackageName():p);if(pkg!=host.P.pkgName)vm.thr('Landroid/content/pm/PackageManager$NameNotFoundException;',pkg);const vc=+host.P.attr(host.P.manifest,'versionCode')||1;
@@ -388,7 +388,7 @@ function SVC(n){
   case'uimode':s={getNightMode:()=>1,setNightMode(){},getCurrentModeType:()=>1,setApplicationNightMode(){}};break;
   case'display':s={getDisplay:()=>DISPLAY,getDisplays:()=>[DISPLAY],registerDisplayListener(){},unregisterDisplayListener(){}};break;
   case'sensor':s={$cn:'Landroid/hardware/SensorManager;',getDefaultSensor:()=>null,getSensorList:()=>listOf([]),registerListener:()=>false,unregisterListener(){}};break;
-  case'location':s={$cn:'Landroid/location/LocationManager;',isProviderEnabled:()=>false,getLastKnownLocation:()=>null,requestLocationUpdates(){},removeUpdates(){},getProviders:()=>listOf([]),getBestProvider:()=>null,requestSingleUpdate(){},isLocationEnabled:()=>false,getCurrentLocation(){}};break;
+  case'location':s=LOCM();break;
   case'phone':s={$cn:'Landroid/telephony/TelephonyManager;',getNetworkOperatorName:()=>'',getSimOperatorName:()=>'',getDeviceId:()=>null,getLine1Number:()=>null,getSimState:()=>1,getPhoneType:()=>0,getNetworkType:()=>0,getCallState:()=>0,listen(){},getSimCountryIso:()=>'il',getNetworkCountryIso:()=>'il',getDataNetworkType:()=>0,isNetworkRoaming:()=>false,getSubscriberId:()=>null,registerTelephonyCallback(){},getImei:()=>null,hasCarrierPrivileges:()=>false,getNetworkOperator:()=>''};break;
   case'wifi':s={isWifiEnabled:()=>true,setWifiEnabled:()=>false,getConnectionInfo:()=>({getSSID:()=>'"APX"',getRssi:()=>-50,getIpAddress:()=>0,getMacAddress:()=>'02:00:00:00:00:00',getBSSID:()=>null,getLinkSpeed:()=>100}),getScanResults:()=>listOf([]),startScan:()=>false,getWifiState:()=>3};break;
   case'storage':s={getStorageVolumes:()=>listOf([]),getPrimaryStorageVolume:()=>({createOpenDocumentTreeIntent:()=>{const i=new IntentL();i.$init(IntentL.ACTION_OPEN_DOCUMENT_TREE);return i},getDirectory:()=>mkFile('/storage/emulated/0'),isPrimary:()=>true,getDescription:()=>'אחסון פנימי',getState:()=>'mounted',isRemovable:()=>false}),getStorageVolume:()=>null};break;
@@ -811,7 +811,7 @@ const AM={
   setTimeout(()=>vm.safe(()=>this.launch(cls,i,rc,from,frag,prev)),0);
  },
  launch(cls,i,rc,from,frag,prev){
-  if(prev&&!prev.finishing){vm.call(prev.$J,'onPause',[]);}
+  if(prev&&!prev.finishing){AM.lc(prev,'Pause');}
   const o=vm.mk(desc(cls));const a=o.$b;
   if(!(a instanceof ActivityL)){vm.report('Activity לא סטנדרטית: '+cls);return}
   a.intent=i;a.rc=rc;a.caller=rc>=0?from:null;a.callerFrag=frag||null;
@@ -820,13 +820,12 @@ const AM={
   else if(host.appTheme)RS.setTheme(host.appTheme);
   this.stack.push(a);
   vm.callInit(o);
-  if(this.lcb)for(const c of this.lcb)vm.call(c,'onActivityCreated',[o,null]);
   a.decorView();host.showActivity(a);
-  vm.call(o,'onCreate',[null]);
+  this.lc(a,'Create');
   if(a.finishing){this.stack=this.stack.filter(x=>x!==a);host.showActivity(this.top());return}
-  vm.call(o,'onStart',[]);vm.call(o,'onPostCreate',[null]);vm.call(o,'onResume',[]);vm.call(o,'onPostResume',[]);
+  this.lc(a,'Start');vm.call(o,'onPostCreate',[null]);this.lc(a,'Resume');vm.call(o,'onPostResume',[]);
   this.buildMenu(a);
-  if(prev&&!prev.finishing&&this.stack.includes(prev)){vm.call(prev.$J,'onStop',[]);}
+  if(prev&&!prev.finishing&&this.stack.includes(prev)){AM.lc(prev,'Stop');}
   if(i.flags&0x40000000)a.noHistory=true;
   host.showActivity(a);host.relayoutSoon();
  },
@@ -838,17 +837,19 @@ const AM={
   if(a.finishing)return;a.finishing=true;
   setTimeout(()=>vm.safe(()=>{
    const wasTop=this.top()===a;this.stack=this.stack.filter(x=>x!==a);
-   vm.call(a.$J,'onPause',[]);vm.call(a.$J,'onStop',[]);this.destroy(a);
+   AM.lc(a,'Pause');AM.lc(a,'Stop');this.destroy(a);
    if(a.caller&&a.rc>=0){const c=a.caller;const tgt=a.callerFrag?a.callerFrag.$J:c.$J;vm.call(tgt,'onActivityResult',[a.rc,a.result.c,a.result.d]);if(a.resultCb)a.resultCb(a.result)}
    else if(a.resultCb)a.resultCb(a.result);
    const t=this.top();
    if(!t){host.appClosed();return}
-   if(wasTop){vm.call(t.$J,'onRestart',[]);vm.call(t.$J,'onStart',[]);vm.call(t.$J,'onResume',[]);host.showActivity(t)}
+   if(wasTop){vm.call(t.$J,'onRestart',[]);AM.lc(t,'Start');AM.lc(t,'Resume');host.showActivity(t)}
   }),0);
  },
- destroy(a){a.destroyed=true;vm.call(a.$J,'onDestroy',[]);if(this.lcb)for(const c of this.lcb)vm.call(c,'onActivityDestroyed',[a.$J])},
+ destroy(a){a.destroyed=true;AM.lc(a,'Destroy');},
+ // שלב במחזור החיים של מסך: המסך עצמו, והמאזינים שנרשמו באפליקציה או במסך (כולל Pre ו-Post, כמו מאנדרואיד 10)
+ lc(a,n){const E={Create:'Created',Start:'Started',Resume:'Resumed',Pause:'Paused',Stop:'Stopped',Destroy:'Destroyed'}[n],o=a.$J,c=n=='Create',ev=k=>{const l=[...(this.lcb||[]),...(a.$lcb||[])];for(const x of l)vm.call(x,'onActivity'+k,c?[o,null]:[o])};ev('Pre'+E);if(c)ev(E);vm.call(o,'on'+n,c?[null]:[]);if(!c)ev(E);ev('Post'+E)},
  finishAll(){for(const a of this.stack.slice().reverse())this.finish(a)},
- recreate(a){const i=a.intent;const idx=this.stack.indexOf(a);a.finishing=true;vm.call(a.$J,'onPause',[]);vm.call(a.$J,'onStop',[]);this.destroy(a);this.stack.splice(idx,1);this.launch(jname(a.$app.$c.name),i,a.rc,a.caller,a.callerFrag,null)},
+ recreate(a){const i=a.intent;const idx=this.stack.indexOf(a);a.finishing=true;AM.lc(a,'Pause');AM.lc(a,'Stop');this.destroy(a);this.stack.splice(idx,1);this.launch(jname(a.$app.$c.name),i,a.rc,a.caller,a.callerFrag,null)},
  defaultBack(a){if(a.fm&&a.fm.back.length){a.fm.popBackStack();return}this.finish(a)},
  // לחיצה על "חזרה"
  back(){const d=host.topDialog();if(d){vm.safe(()=>vm.call(d.$J,'onBackPressed',[]));return}const a=this.top();if(!a)return;
