@@ -3,7 +3,8 @@
 (()=>{
 const NAMES=[],TYPES=[],IDX=new Map();
 const FBASE=1<<20; // כתובות של שדות מתחילות כאן, כדי שלא יתבלבלו עם כתובות במערכים
-const offOf=(n,t)=>{let i=IDX.get(n);if(i==null){i=NAMES.length;NAMES.push(n);TYPES.push(t||"");IDX.set(n,i)}else if(t&&!TYPES[i])TYPES[i]=t;return FBASE+i*8};
+// אותו שם שדה יכול להיות בשתי מחלקות מסוגים שונים, לכן הסוג הוא חלק מהמפתח
+const offOf=(n,t)=>{t=t?String(t):'';const k=n+':'+t;let i=IDX.get(k);if(i==null){i=NAMES.length;NAMES.push(n);TYPES.push(t);IDX.set(k,i)}return FBASE+i*8};
 const dflt=off=>{const t=TYPES[(off-FBASE)/8]||"";return t=="J"?0n:t=="Z"?false:"IBSCFD".includes(t)&&t?0:null};
 const num=x=>typeof x=='bigint'?Number(x):+x;
 const ABASE=16;

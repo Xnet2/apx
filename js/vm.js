@@ -25,6 +25,8 @@ const PUSH={},YIELD={};
 // עזרי androidx דקים: אם ה-APK כולל אותם, הגרסה שלו רצה (R8 מכניס לתוכם גם קוד אחר של האפליקציה)
 // החלפת מתודה של ה-APK במימוש JS (למשל רשת של OkHttp דרך הדפדפן). מפתח: מחלקה->שם+חתימה
 const DEX_HOOKS=new Map();const hookOf=m=>{if(m.hk===undefined){const cn=(m.cls&&m.cls.name||m.cls)+'->'+m.name;m.hk=DEX_HOOKS.get(cn+m.sig)||DEX_HOOKS.get(cn)||(m.cls&&m.cls.$fill?FILL.hook(m):null)}return m.hk};
+// מחלקה ששמה נשמר אבל הפונקציות שלה קיבלו שמות מקוצרים (R8): רק הקוד של האפליקציה מכיר את השמות האלה
+const renamed=c=>{if(c.name!='Landroidx/lifecycle/ProcessLifecycleOwner;')return false;c.lazy();return!Object.keys(c.m).some(k=>/^(get|getLifecycle|access\$getNewInstance\$cp)\(/.test(k))};
 const DEX_WINS=/^androidx\.(tracing\.|collection\.|lifecycle\.(ViewModel|ViewModelStore|ViewModelProvider|AndroidViewModel|ViewModelLazy|ViewModelKt|ViewModelProviders)($|\$)|core\.os\.(TraceCompat|HandlerCompat|LocaleListCompat)|core\.app\.(NotificationManagerCompat|NotificationCompat|ActivityCompat|NotificationChannelCompat)|core\.content\.(ContextCompat|res\.ResourcesCompat|pm\.PackageInfoCompat)|core\.view\.(ViewCompat|WindowCompat)|core\.graphics\.(ColorUtils|drawable\.DrawableCompat)|core\.text\.HtmlCompat)/;
 const TOSTR=new Set(['append','valueOf','print','println','insert','toString']);
 // גודל כל פקודה (ביחידות של 16 ביט)
@@ -172,7 +174,7 @@ class VM{
  constructor(P,host){
   this.P=P;this.host=host;this.C={};this.S={};this.ids=0;this.miss=new Map();this.steps=0;this.cur=null;this.threads=new Set();
   this.SH={};
-  for(const dx of P.dex)for(const c of dx.classes()){if(this.C[c.name]||this.SH[c.name])continue;if(LIB[c.name]&&!DEX_WINS.test(jname(c.name)))this.SH[c.name]=c;else this.C[c.name]=c}
+  for(const dx of P.dex)for(const c of dx.classes()){if(this.C[c.name]||this.SH[c.name])continue;if(LIB[c.name]&&!DEX_WINS.test(jname(c.name))&&!renamed(c))this.SH[c.name]=c;else this.C[c.name]=c}
   this.boundary=new Set();
  }
  cls(n){const c=this.C[n];if(c&&!c.ready){c.ready=1;c.lazy()}return c}
@@ -243,7 +245,7 @@ class VM{
  // קריאה סינכרונית למתודה (מהממשק / ממחלקות המערכת אל קוד האפליקציה)
  callM(m,args){
   {const hk=hookOf(m);if(hk)return hk(args,null)}
-  const th=new JThread(this.cur?this.cur.name:'main');th.sync=true;
+  const th=new JThread(this.cur?this.cur.name:'main');th.sync=true;th.root=this.cur?this.cur.sync?this.cur.root:this.cur:null;
   this.pushFrame(th,m,args);
   const prev=this.cur;this.cur=th;
   try{const st=this.exec(th,4e7);if(st!=='done'){try{window.APX_LOOP=th.frames.slice(-10).map(f=>jname((f.m||f.method||{}).cls?.name||'')+'.'+((f.m||f.method||{}).name)+'@'+f.pc);console.warn('APX לולאה:',window.APX_LOOP.join(' <- '))}catch(e){}throw new Error('האפליקציה לא מגיבה (כנראה לולאה אינסופית ב-'+jname(m.cls.name)+'.'+m.name+')')}return th.result}
@@ -274,14 +276,15 @@ class VM{
  spawn(fn,name){
   const th=new JThread(name||'Thread-'+(++this.ids));th.fn=fn;this.threads.add(th);
   const step=()=>{
-   if(th.dead||this.stopped)return;
-   if(!th.frames.length&&th.fn){const f=th.fn;th.fn=null;const prev=this.cur;this.cur=th;try{const r=f(th);if(r===false){this.cur=prev;th.dead=true;this.threads.delete(th);return}}catch(e){this.cur=prev;th.dead=true;this.threads.delete(th);this.host.crash(e,th);return}this.cur=prev}
+   if(th.dead||this.stopped||th.running)return;th.running=true;try{step1()}finally{th.running=false}};th.step=step;
+  const step1=()=>{
+   if(!th.frames.length&&th.fn){const f=th.fn;th.fn=null;const prev=this.cur;this.cur=th;try{const r=f(th);if(r===false){this.cur=prev;th.dead=true;this.threads.delete(th);return}}catch(e){this.cur=prev;th.dead=true;this.threads.delete(th);if(th.onErr&&th.onErr(e))return;this.host.crash(e,th);return}this.cur=prev}
    if(!th.frames.length){th.dead=true;this.threads.delete(th);return}
    const prev=this.cur;this.cur=th;let st;
-   try{st=this.exec(th,3e5)}catch(e){th.dead=true;this.threads.delete(th);this.cur=prev;this.host.crash(e,th);return}
+   try{st=this.exec(th,3e5)}catch(e){th.dead=true;this.threads.delete(th);this.cur=prev;if(th.onErr&&th.onErr(e))return;this.host.crash(e,th);return}
    this.cur=prev;this.host.afterEvent&&this.host.afterEvent();
-   if(st==='done'){th.dead=true;this.threads.delete(th);return}
-   const ms=th.sleep;th.sleep=0;th.timer=setTimeout(step,ms||0);
+   if(st==='done'){th.dead=true;this.threads.delete(th);th.onDone&&th.onDone(th.result);return}
+   const ms=th.sleep;th.sleep=0;th.wakeAt=ms?performance.now()+ms:0;th.timer=setTimeout(step,ms||0);
   };
   th.timer=setTimeout(step,0);return th;
  }
