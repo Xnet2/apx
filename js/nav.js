@@ -55,7 +55,7 @@ function mkExtras(owner){const ME='Landroidx/lifecycle/viewmodel/MutableCreation
 FragmentL.prototype.getDefaultViewModelCreationExtras=function(){return mkExtras(this)};
 ActivityL.prototype.getDefaultViewModelCreationExtras=function(){return mkExtras(this)};
 ResourcesL.prototype.obtainAttributes=function(set,attrs){return THEME.obtainStyledAttributes(set,attrs)};ResourcesL.prototype.obtainTypedArray=ResourcesL.prototype.obtainTypedArray;
-TypedArr.prototype.getValue=function(i,tv){const t=this.v[i];if(!t)return false;const r=RS.val(t)||t;tv.type=r.t=='bag'?1:r.t;tv.data=r.d|0;tv.resourceId=t.t==1?t.d:0;tv.string=r.t==3?r.s:null;return true};
+TypedArr.prototype.getValue=function(i,tv){if(tv&&tv.f)tv=tv.f;const t=this.v[i];if(!t)return false;const r=RS.val(t)||t;tv.type=r.t=='bag'?1:r.t;tv.data=r.d|0;tv.resourceId=t.t==1?t.d:0;tv.string=r.t==3?r.s:null;return true};
 TypedArr.prototype.peekValue=function(i){const tv=new(LIB['Landroid/util/TypedValue;'])();tv.$init();return this.getValue(i,tv)?tv:null};
 FragMgr.prototype.addFragmentOnAttachListener=function(l){(this.attachLs||(this.attachLs=[])).push(l)};FragMgr.prototype.removeFragmentOnAttachListener=function(){};
 FragMgr.prototype.setFragmentResultListener=function(k,o,l){(this.rl||(this.rl={}))[k]=l};FragMgr.prototype.registerFragmentLifecycleCallbacks=function(){};FragMgr.prototype.getBackStackEntryAt=function(i){const b=this.back[i];return{getName:()=>b&&b.name,getId:()=>i}};

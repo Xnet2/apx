@@ -2,8 +2,8 @@
 class JField extends JObject{
  constructor(cls,name,type,st){super();this.cls=cls;this.n=name;this.t=type;this.st=st}
  getName(){return this.n}getType(){return JClass.of(this.t)}setAccessible(){}isAccessible(){return true}getModifiers(){return this.st?8:1}getDeclaringClass(){return JClass.of(this.cls)}getGenericType(){return this.getType()}isAnnotationPresent(){return false}getAnnotation(){return null}
- get(o){if(this.st&&!vm.C[this.cls]&&LIB[this.cls]&&this.n in LIB[this.cls])return LIB[this.cls][this.n]??null;if(this.st){vm.clinit(this.cls);const s=vm.S[this.cls]||{};return s[this.n]??null}o=o&&(o.$app||o);if(!o)return null;if(o.f&&this.n in o.f)return o.f[this.n];const b=o.$b||o;return b[this.n]??null}
- set(o,v){if(this.st){vm.clinit(this.cls);(vm.S[this.cls]||(vm.S[this.cls]={}))[this.n]=v;return}o=o&&(o.$app||o);if(o.f)o.f[this.n]=v;else o[this.n]=v}
+ get(o){if(this.st&&!vm.C[this.cls]&&LIB[this.cls]&&this.n in LIB[this.cls])return LIB[this.cls][this.n]??null;if(this.st){vm.clinit(this.cls);const s=vm.S[this.cls]||{};return s[this.n]??null}o=o&&(o.$app||o);if(!o)return null;const k=o.f?vm.fkey(this.cls,this.n,this.t):this.n;if(o.f&&k in o.f)return o.f[k];if(k!=this.n)return DEF(this.t)??null;const b=o.$b||o;return b[this.n]??null}
+ set(o,v){if(this.st){vm.clinit(this.cls);(vm.S[this.cls]||(vm.S[this.cls]={}))[this.n]=v;return}o=o&&(o.$app||o);if(o.f)o.f[vm.fkey(this.cls,this.n,this.t)]=v;else o[this.n]=v}
 }
 for(const t of['Int','Long','Boolean','Float','Double','Short','Byte','Char']){JField.prototype['get'+t]=function(o){return this.get(o)};JField.prototype['set'+t]=function(o,v){this.set(o,v)}}
 def('java.lang.reflect.Field',JField);
@@ -35,7 +35,7 @@ Object.assign(JClass.prototype,{
  getResourceAsStream(n){const b=host.P.bytes(String(n).replace(/^\//,''));if(!b)return null;const s=new InS();s.$init({$bytes:b});return s},getResource(){return null},getClasses(){return[]},getDeclaredClasses(){return[]},isMemberClass(){return this.d.includes('$')},isLocalClass(){return false},isSynthetic(){return false}
 });
 JClass.forName=(n)=>{const d=desc(txt(n));if(vm.C[d]||LIB[d])return JClass.of(d);vm.thr('Ljava/lang/ClassNotFoundException;',txt(n))};
-const fieldUpd=(c,a,b)=>{const n=typeof b=='string'?b:a,dv=typeof b=='string'?null:0;const get=o=>{o=o.$app||o;return o.f?o.f[n]??dv:o[n]??dv},set=(o,v)=>{o=o.$app||o;if(o.f)o.f[n]=v;else o[n]=v};
+const fieldUpd=(c,a,b)=>{const nm=typeof b=='string'?b:a,n=c&&c.d?vm.fkey(c.d,nm):nm,dv=typeof b=='string'?null:0;const get=o=>{o=o.$app||o;return o.f?o.f[n]??dv:o[n]??dv},set=(o,v)=>{o=o.$app||o;if(o.f)o.f[n]=v;else o[n]=v};
  return{get,set,lazySet:set,getAndSet:(o,v)=>{const x=get(o);set(o,v);return x},compareAndSet:(o,e,v)=>{const N=y=>y&&y.$app?y.$app:y;const x=N(get(o));e=N(e);if(x===e||(x==null&&e==null)||(typeof x=='bigint'||typeof e=='bigint')&&x!=null&&e!=null&&BigInt(x)===BigInt(e)){set(o,N(v));return true}return false},weakCompareAndSet(o,e,v){return this.compareAndSet(o,e,v)},
   incrementAndGet:o=>{const v=ADD(get(o)||0,1);set(o,v);return v},decrementAndGet:o=>{const v=ADD(get(o)||0,-1);set(o,v);return v},getAndIncrement:o=>{const v=get(o)||0;set(o,ADD(v,1));return v},getAndDecrement:o=>{const v=get(o)||0;set(o,ADD(v,-1));return v},addAndGet:(o,d)=>{const v=ADD(get(o)||0,d);set(o,v);return v},getAndAdd:(o,d)=>{const v=get(o)||0;set(o,ADD(v,d));return v}}};
 def(['java.util.concurrent.atomic.AtomicReferenceFieldUpdater','java.util.concurrent.atomic.AtomicIntegerFieldUpdater','java.util.concurrent.atomic.AtomicLongFieldUpdater'],{newUpdater:fieldUpd});

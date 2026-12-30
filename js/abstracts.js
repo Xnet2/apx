@@ -43,7 +43,7 @@ class AbsList extends AbsColl{
  contains(x){return this.indexOf(x)>=0}
  toArray(t){const n=callK(this,K.size)|0,a=[];for(let i=0;i<n;i++)a.push(callK(this,K.get,[i]));a.$t=t&&t.$t||'Ljava/lang/Object;';return a}
  clear(){for(let i=(callK(this,K.size)|0)-1;i>=0;i--)callK(this,K.removeAt,[i])}
- subList(a,b){const l=new(LIB['Ljava/util/ArrayList;'])();l.$init();l.a=this.toArray().slice(a,b);return l}
+ subList(a,b){const n=callK(this,K.size)|0;if(a<0||b>n)vm.thr('Ljava/lang/IndexOutOfBoundsException;',(a<0?'fromIndex = '+a:'toIndex = '+b));const o=this,l=new SubL({get a(){return o.toArray()},get:i=>callK(o,K.get,[i]),set:(i,x)=>callK(o,K.set,[i,x]),$splice(i,k,x){const c=Math.min(k,x.length);for(let j=0;j<c;j++)if(callK(o,K.get,[i+j])!==x[j])callK(o,K.set,[i+j,x[j]]);for(let j=k-1;j>=c;j--)callK(o,K.removeAt,[i+j]);for(let j=c;j<x.length;j++)callK(o,K.addAt,[i+j,x[j]])}},a,b-a);return l}
  equals(o){if(o===self_(this)||o===this)return true;const b=toArr(o),a=this.toArray();return o!=null&&a.length==b.length&&a.every((x,i)=>jeq(x,b[i]))}
  hashCode(){return this.toArray().reduce((h,x)=>Math.imul(h,31)+jhash(x)|0,1)}
  sort(c){const a=this.toArray().sort(cmpFn(c));a.forEach((x,i)=>callK(this,K.set,[i,x]))}

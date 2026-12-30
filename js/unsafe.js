@@ -27,7 +27,7 @@ const isL=x=>typeof x=='bigint';
 const add=(x,d)=>isL(x)||isL(d)?BigInt.asIntN(64,BigInt(x||0)+BigInt(d||0)):((x||0)+(d||0))|0;
 class Unsafe extends JObject{
  static getUnsafe(){return THE}
- objectFieldOffset(f,n){if(typeof n=='string'||n&&n.$s!=null)return offOf(txt(n));return offOf(f.n||f.getName(),f.t)}
+ objectFieldOffset(f,n){if(typeof n=='string'||n&&n.$s!=null)return offOf(vm.fkey(f.d,txt(n)));return offOf(f.st||!f.cls?f.n||f.getName():vm.fkey(f.cls,f.n,f.t),f.t)}
  staticFieldOffset(f){return offOf(f.n,f.t)}staticFieldBase(f){return new StaticBase(f.cls)}
  arrayBaseOffset(){return ABASE}arrayIndexScale(c){return scaleOf(c&&c.d)}
  addressSize(){return 8}pageSize(){return 4096}

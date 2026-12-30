@@ -8,7 +8,7 @@ A.ERR=e=>{try{if(e instanceof Error)return e.stack.slice(0,500);const x=e.o;let 
  return s+' | '+String(Array.isArray(e.trace)?e.trace.slice(0,10).join(' < '):e.trace).slice(0,800)}catch(x){return'ERR:'+x}};
 // כל פונקציה שבאנדרואיד כתובה בקוד מכונה מקבלת ברירת מחדל, אלא אם יש לה מימוש ב-NIMPL
 A.hook=names=>{let n=0;for(const cn of names){let c;try{c=vm.cls(cn)}catch(e){continue}if(!c||!c.m)continue;
- for(const m of Object.values(c.m)){if(!(m.acc&0x100)){m.hk=null;continue}n++;const key=cn.slice(1,-1).replace(/\//g,'.')+'.'+m.name,r=m.ret;
+ for(const m of Object.values(c.m)){if(!(m.acc&0x100)){m.hk=DEX_HOOKS.get(cn+'->'+m.name+m.sig)||DEX_HOOKS.get(cn+'->'+m.name)||null;continue}n++;const key=cn.slice(1,-1).replace(/\//g,'.')+'.'+m.name,r=m.ret;
   m.hk=(a,th)=>{const f=A.NIMPL[key+m.sig]||A.NIMPL[key];if(f)return f(a,th);A.NH[key]=(A.NH[key]||0)+1;return r=='J'?(H+=8n):r=='V'?undefined:r=='Z'?false:'IFDBSC'.includes(r)?0:null}}}return n};
 A.boot=async(dexUrl,arscUrl)=>{const t0=performance.now();const buf=await fetch(dexUrl).then(r=>r.arrayBuffer());
  for(const c of new Dex(buf).classes()){vm.C[c.name]=c;delete vm.SH[c.name];A.names.push(c.name)}
@@ -80,7 +80,8 @@ A.base=()=>{const full=()=>A.rect(0,0,host.W||360,host.H||740);
  // המסך של האפליקציה מוצג תמיד (אין כאן חלון של אנדרואיד שיכול לענות על השאלה)
  {const m=vm.cls('Landroid/view/View;').m['getWindowVisibility()I'];if(m)m.hk=()=>0}
  // הרכיבים מחוברים למסך: בלי זה רשימות מתעלמות מלחיצות
- {const m=vm.cls('Landroid/view/View;').m['isAttachedToWindow()Z'];if(m)m.hk=a=>{let v=a[0];for(let i=0;v&&v.f&&i<200;i++){for(const h of A.hosts)if(h.root===v)return 1;v=v.f.mParent}return 0}}
+ {const m=vm.cls('Landroid/view/View;').m['isAttachedToWindow()Z'];if(m)m.hk=a=>{let v=a[0];if(v.f.mAttachInfo)return 1;for(let i=0;v&&v.f&&i<200;i++){for(const h of A.hosts)if(h.root===v)return h.noWin===v?1:0;v=v.f.mParent}return 0}}
+ AOSP.winHooks();
  AOSP.initTypeface&&A.run(()=>AOSP.initTypeface());
  const RP=LIB['Landroid/content/res/Resources;'].prototype;
  RP.getDrawableInflater=function(){return this.$infl||(this.$infl=A.NW('Landroid/graphics/drawable/DrawableInflater;','(Landroid/content/res/Resources;Ljava/lang/ClassLoader;)',[this,vm.call(A.ctx,'getClassLoader',[])]))};
@@ -130,7 +131,8 @@ A.screen=async(name,w=360)=>{document.getElementById('aospout')?.remove();A.show
 A.cause=()=>{let o=A.err&&A.err.o;for(let i=0;i<8&&o;i++){if(o.$js)break;const c=vm.call(o,'getCause',[]);if(!c||c===o)break;o=c}return o?txt(vm.call(o,'toString',[]))+(o.$js?' '+String(o.$js.stack).slice(0,400):''):''};
 
 // ======== מצב ניסיוני במריץ עצמו: מסכי האפליקציה נבנים ומצוירים בקוד המקורי של אנדרואיד ========
-A.ON=()=>!A.web&&localStorage.getItem('apx:aosp')=='1';
+// auto: אפליקציה מכווצת, שיכולה לרוץ רק על רכיבי אנדרואיד המקוריים
+A.ON=()=>!A.web&&(!!A.auto||localStorage.getItem('apx:aosp')=='1');
 // הורדה חד-פעמית של חבילת המערכת (קוד, טבלת משאבים, קובצי עיצוב), לפני שהאפליקציה מתחילה
 A.fetchFramework=async(url,onStep)=>{if(A.fz)return A.fz;onStep&&onStep('מוריד את רכיבי אנדרואיד המקוריים (פעם אחת, כ-12 מגה)…');
  const z=new Zip(await fetch(url).then(r=>{if(!r.ok)throw new Error('לא הצלחתי להוריד את רכיבי אנדרואיד');return r.arrayBuffer()}));
@@ -191,13 +193,13 @@ A.hostMode=()=>{if(A.hostReady)return;A.hostReady=1;const V=LIB['Landroid/view/V
   kick(force){if(force)this.force=true;if(this.raf)return;this.raf=requestAnimationFrame(()=>{this.raf=0;this.frame()})}
   frame(){if(!this.root||!this.el.isConnected)return;let w,h;if(this.fit){w=this.fit.w>0?this.fit.w:this.fit.w==-2?Math.round(host.W()*.92):Math.round(this.el.clientWidth);h=this.fullH()||(this.fit.h>0?this.fit.h:Math.round(host.H()*(this.fit.h==-1?1:.82)));if(!w)return}else{w=Math.round(this.el.clientWidth);h=Math.round(this.el.clientHeight);if(!w||!h)return}
    const dpr=window.devicePixelRatio||1,cv=this.cv;cv.$dpr=dpr;let again=false;
-   vm.safe(()=>{A.flush(this.root);
+   vm.safe(()=>{AOSP.attachWin(A,this);A.flush(this.root);
     const sized=w!=this.w||h!=this.h;if(sized||A.CM(this.root,'isLayoutRequested()Z')){this.w=w;this.h=h;const M=(1<<30),AM_=(2<<30);A.CM(this.root,'measure(II)V',[(this.fit&&this.fit.w==-2?AM_:M)|w,(this.fit&&!this.fullH()&&!(this.fit.h>0||this.fit.h==-1)?AM_:M)|h]);
      this.mw=A.CM(this.root,'getMeasuredWidth()I');this.mh=A.CM(this.root,'getMeasuredHeight()I');A.CM(this.root,'layout(IIII)V',[0,0,this.mw,this.mh]);
      // הודעה לרכיבים שהם מוצגים על המסך; בלעדיה הם מדלגים על אנימציות
-     A.CM(this.root,'dispatchVisibilityAggregated(Z)Z',[1])}
+     A.CM(this.root,'dispatchVisibilityAggregated(Z)Z',[1]);const to=AOSP.treeObs(this);if(to)A.CM(to,'dispatchOnGlobalLayout()V')}
     if(this.fit){const s=this.el.style;s.flex='none';s.height=this.mh+'px';if(this.fit.w!=-1)s.width=this.mw+'px';w=this.mw;h=this.mh;if(!w||!h)return}
-    A.moving=false;A.preDraw(this.root);if(A.moving)this.force=again=true;
+    A.moving=false;{const to=AOSP.treeObs(this);if(to)A.CM(to,'dispatchOnPreDraw()Z')}A.preDraw(this.root);if(A.moving)this.force=again=true;
     if(sized||this.force||vm.steps!==this.lastSteps){this.force=false;
      if(cv.width!=Math.round(w*dpr)||cv.height!=Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);cv.style.width=w+'px';cv.style.height=h+'px'}
      const x=cv.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);const c=A.canvasOn(cv);x.setTransform(dpr,0,0,dpr,0,0);
@@ -247,19 +249,22 @@ A.hostMode=()=>{if(A.hostReady)return;A.hostReady=1;const V=LIB['Landroid/view/V
    if(b.$panel&&e){e.classList.add('apop');b.kick(true)}return}
   const b=v.$abox;if(!b)return;
   if(k=='updateViewLayout'){if(L){const w=L.width||b.fit.w,H=L.height||b.fit.h;if(w!=b.fit.w||H!=b.fit.h){b.fit={w,h:H};b.w=-1}}o.call(this,b,L);b.kick(true);return}
-  if(k=='updateViewLayout')return;b.$bg&&b.$bg.remove();A.hosts.delete(b);const r=o.call(this,b);v.f.mParent=null;v.$abox=null;return r}}
+  if(k=='updateViewLayout')return;b.$bg&&b.$bg.remove();AOSP.detachWin(A,b);A.hosts.delete(b);const r=o.call(this,b);v.f.mParent=null;v.$abox=null;return r}}
  // מיקום רכיב על המסך ותחומי החלון: בלי חלון אמיתי מחשבים אותם מהדף
  {const VM_=vm.cls('Landroid/view/View;').m,where=(v,out)=>{const g=A.anchor(v),r=$('#ovl').getBoundingClientRect();if(g){const q=g.getBoundingClientRect();out[0]=Math.round(q.left-r.left);out[1]=Math.round(q.top-r.top)}else out[0]=out[1]=0};
   for(const n of['getLocationOnScreen','getLocationInWindow','getLocationInSurface']){const m=VM_[n+'([I)V'];if(m)m.hk=a=>where(a[0],a[1])}
   for(const n of['getWindowVisibleDisplayFrame','getWindowDisplayFrame']){const m=VM_[n+'(Landroid/graphics/Rect;)V'];if(m)m.hk=a=>{const r=$('#ovl').getBoundingClientRect(),f=a[1].f;f.left=f.top=0;f.right=Math.round(r.width);f.bottom=Math.round(r.height)}}}
  {const G=ViewGroup.prototype,o=G.addView;G.addView=function(v,a,b){return o.call(this,A.ON()&&isA(v)?A.box(v,this.ctx,-1):v,a,b)}}
- AP.setContentView=function(v,lp){if(!A.ON())return setCV.call(this,v,lp);A.ctx=this.$J;let fr=null;
-  if(typeof v=='number'){const x=RS.val({t:1,d:v});if(!x||x.t!=3)return setCV.call(this,v,lp);fr=frame(this.$J);
+ // החלון כמו באנדרואיד: שורש (decor), בתוכו אזור התוכן (android.R.id.content), ובתוכו המסך של האפליקציה
+ A.decor=a=>{if(!a.$dec){a.$dec=frame(a.$J);a.$cont=frame(a.$J);A.CM(a.$cont,'setId(I)V',[0x01020002]);A.CM(a.$dec,'addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V',[a.$cont,A.NW('Landroid/widget/FrameLayout$LayoutParams;','(II)',[-1,-1])])}return a.$dec};
+ {const WP=LIB['Landroid/view/Window;'].prototype,gdv=WP.getDecorView;WP.getDecorView=function(){return A.ON()&&this.owner instanceof AL?A.decor(this.owner):gdv.call(this)}}
+ AP.setContentView=function(v,lp){if(!A.ON())return setCV.call(this,v,lp);A.ctx=this.$J;let fr=null;const clear=()=>{A.decor(this);A.CM(this.$cont,'removeAllViews()V');return this.$cont};
+  if(typeof v=='number'){const x=RS.val({t:1,d:v});if(!x||x.t!=3)return setCV.call(this,v,lp);fr=clear();
    A.CM(A.inflater(this.$J),'inflate(Lorg/xmlpull/v1/XmlPullParser;Landroid/view/ViewGroup;Z)Landroid/view/View;',[new XmlParserL(vm.P.xml(x.s)),fr,true])}
-  else if(v&&v.$c&&!v.el){fr=frame(this.$J);A.CM(fr,'addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V',[v,lp&&lp.$c?lp:A.NW('Landroid/widget/FrameLayout$LayoutParams;','(II)',[-1,-1])])}
+  else if(v&&v.$c&&!v.el){fr=clear();A.CM(fr,'addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V',[v,lp&&lp.$c?lp:A.NW('Landroid/widget/FrameLayout$LayoutParams;','(II)',[-1,-1])])}
   else return setCV.call(this,v,lp);
-  const h=new AospHost();h.$init(this);h.attach(fr);this.$aospHost=h;return setCV.call(this,h)};
- AP.findViewById=function(id){const r=findV.call(this,id);if(r)return r;const h=this.$aospHost;return h?h.findViewById(id):null};
+  let h=this.$aospHost;if(!h){h=new AospHost();h.$init(this);h.attach(this.$dec);this.$aospHost=h}const r=setCV.call(this,h);h.kick(true);return r};
+ AP.findViewById=function(id){if(A.ON()&&this.$dec){const q=A.CM(this.$dec,'findViewById(I)Landroid/view/View;',[id]);if(q)return q}const r=findV.call(this,id);if(r)return r;const h=this.$aospHost;return h?h.findViewById(id):null};
  // LayoutInflater של האפליקציה: גם הוא המקורי, כדי שרכיבים שהיא בונה בעצמה יתאימו לעץ
  CP.getSystemService=function(n){const k=n&&n.d?n.d:txt(n);if(A.ON()&&(k=='layout_inflater'||k=='Landroid/view/LayoutInflater;'))return A.inflater(this.$J||this);return gss.call(this,n)};
  AP.getLayoutInflater=function(){return A.inflater(this.$J)};

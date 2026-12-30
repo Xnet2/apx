@@ -20,7 +20,9 @@ const VFS={
  mkdirs(p){p=this.norm(p);if(this.exists(p))return false;let c='';for(const x of p.split('/').filter(Boolean)){c+='/'+x;this.dirs.add(c)}this.save();return true},
  del(p){p=this.norm(p);if(this.files.delete(p)){this.save();return true}if(this.dirs.has(p)&&!this.list(p).length){this.dirs.delete(p);this.save();return true}return false},
  list(p){p=this.norm(p);const pre=p=='/'?'/':p+'/',s=new Set();for(const k of[...this.files.keys(),...this.dirs])if(k.startsWith(pre)&&k!=p){const r=k.slice(pre.length).split('/')[0];if(r)s.add(r)}return[...s]},
- ren(a,b){a=this.norm(a);b=this.norm(b);if(this.files.has(a)){this.files.set(b,this.files.get(a));this.files.delete(a);this.save();return true}return false},
+ ren(a,b){a=this.norm(a);b=this.norm(b);if(this.files.has(a)){this.files.set(b,this.files.get(a));if(a!=b)this.files.delete(a);this.save();return true}
+  // תיקייה עוברת עם כל תוכנה, כמו rename של לינוקס
+  if(this.dirs.has(a)&&a!=b&&!b.startsWith(a+'/')&&!this.files.has(b)&&!this.list(b).length){for(const k of[...this.files.keys()])if(k.startsWith(a+'/')){this.files.set(b+k.slice(a.length),this.files.get(k));this.files.delete(k)}for(const d of[...this.dirs])if(d==a||d.startsWith(a+'/')){this.dirs.delete(d);this.dirs.add(b+d.slice(a.length))}this.save();return true}return false},
  uriBlob(u){return this.blobs.get(u)||null},
 };
 class FileL extends JObject{
@@ -63,8 +65,8 @@ def(['java.io.Reader','java.io.InputStreamReader','java.io.BufferedReader','java
 class OutS extends JObject{
  $init(x,app){this.buf=[];this.app=!!app;if(x&&x.p!==undefined||typeof x=='string'){this.path=typeof x=='string'?x:x.p;if(!this.app&&!VFS.write(this.path,[]))vm.thr('Ljava/io/FileNotFoundException;',this.path+': open failed: ENOENT (No such file or directory)')}else if(x instanceof OutS){this.dst=x}}
  write(a,o,l){if(typeof a=='number')this.buf.push(a&255);else if(typeof a=='string'){const s=o!==undefined?a.substr(o,l):a;this.buf.push(...new TextEncoder().encode(s))}else{o=o||0;l=l??a.length;if(a.$t=='C'||(this.isW&&Array.isArray(a)&&a.$t!='B')){this.buf.push(...new TextEncoder().encode(String.fromCharCode(...a.slice(o,o+l))))}else for(let i=o;i<o+l;i++)this.buf.push(a[i]&255)}if(this.buf.length>65536)this.flush()}
- flush(){if(!this.buf.length)return;if(this.path){VFS.write(this.path,this.buf,true)}else if(this.dst){this.dst.write(this.buf.map(x=>x<<24>>24),0,this.buf.length);this.dst.flush()}else{this.all=(this.all||[]).concat(this.buf)}this.buf=[]}
- close(){this.flush();if(this.dst)this.dst.close();if(this.onClose)this.onClose(this)}
+ flush(){if(!this.buf.length)return;if(this.path){VFS.write(this.path,this.buf,true)}else if(this.dst){const d=this.dst.$app||this.dst,b=this.buf.map(x=>x<<24>>24);b.$t='B';this.buf=[];if(d.$c){vm.call(d,'write',[b,0,b.length]);vm.call(d,'flush')}else{d.write(b,0,b.length);d.flush()}}else{this.all=(this.all||[]).concat(this.buf)}this.buf=[]}
+ close(){this.flush();if(this.dst)this.dst.$app?vm.call(this.dst.$app,'close'):this.dst.close();if(this.onClose)this.onClose(this)}
  toByteArray(){this.flush();const r=(this.all||[]).map(x=>x<<24>>24);r.$t='B';return r}toString(cs){this.flush();return new TextDecoder().decode(Uint8Array.from(this.all||[]))}size(){this.flush();return(this.all||[]).length}reset(){this.all=[];this.buf=[]}writeTo(o){o.write(this.toByteArray())}
  getFD(){return{sync(){},valid:()=>true}}getChannel(){return{close(){},size:()=>0}}
  // Writer / PrintWriter
@@ -240,7 +242,7 @@ class ResourcesL extends JObject{
  getIdentifier(n,t,p){n=txt(n);let type=t,name=n;const m=/^(?:([\w.]+):)?(\w+)\/(.+)$/.exec(n);if(m){type=m[2];name=m[3]}return RS.id(type,name)}
  getResourceName(id){const n=RS.name(id);if(!n)resNF(id);return host.P.pkgName+':'+n}getResourceEntryName(id){const n=RS.name(id);if(!n)resNF(id);return n.split('/')[1]}getResourceTypeName(id){const n=RS.name(id);if(!n)resNF(id);return n.split('/')[0]}getResourcePackageName(){return host.P.pkgName}
  openRawResource(id){const v=RS.val({t:1,d:id});if(!v||v.t!=3)resNF(id);const s=new InS();s.$init({$bytes:host.P.bytes(v.s)||new Uint8Array()});return s}openRawResourceFd(id){return{getFileDescriptor:()=>null,getStartOffset:()=>0,getLength:()=>0,close(){},$raw:id}}
- getDisplayMetrics(){return DM}getConfiguration(){return CONFIG}getSystem(){return RESOURCES}getAssets(){return ASSETS}newTheme(){return THEME}getFont(){return TYPEFACE.DEFAULT}getValue(id,tv){const v=RS.val({t:1,d:id});if(v){tv.type=v.t;tv.data=v.d;tv.string=v.s}}updateConfiguration(){}flushLayoutCache(){}getMovie(){return null}
+ getDisplayMetrics(){return DM}getConfiguration(){return CONFIG}getSystem(){return RESOURCES}getAssets(){return ASSETS}newTheme(){return THEME}getFont(){return TYPEFACE.DEFAULT}getValue(id,tv){if(typeof id=='string')id=this.getIdentifier(id,null,null);const v=RS.val({t:1,d:id});if(!v)resNF(id);if(tv.f)tv=tv.f;tv.type=v.t;tv.data=v.t==3?0:v.d;tv.string=v.t==3?v.s:null;tv.resourceId=id;tv.density=0;tv.assetCookie=1}updateConfiguration(){}flushLayoutCache(){}getMovie(){return null}
  static getSystem(){return RESOURCES}
 }
 const SYS_COLORS={0x0106000b:-1,0x0106000c:0xff000000|0,0x0106000d:0,0x01060000:0xff4c4c4c|0,0x01060012:0xff33b5e5|0,0x01060013:0xff99cc00|0,0x01060014:0xffff4444|0,0x01060016:0xffffbb33|0,0x01060019:0xff0099cc|0,0x01060017:0xff669900|0,0x0106001c:0xffcc0000|0};
@@ -249,7 +251,7 @@ class TypedArr extends JObject{constructor(v){super();this.v=v||[]}length(){retu
 def('android.content.res.TypedArray',TypedArr);
 const THEME={$cn:'Landroid/content/res/Resources$Theme;',
  obtainStyledAttributes(a,b,c,d){let attrs=Array.isArray(a)?a:Array.isArray(b)?b:[];let set=a&&a.$xml?a.$xml:null;const v=attrs.map(id=>{if(set){for(const k in set.a){const t=set.a[k];if(t&&t.rid===id)return t}const n=ATTR_ID[id]||(RS.name(id)||'').replace(/^attr\//,'');if(n&&set.a[n])return set.a[n]}const x=RS.themeMap[id];return x||null});return new TypedArr(v)},
- resolveAttribute(id,tv,res){const x=RS.themeMap[id];if(!x)return false;const r=RS.val(x);tv.resourceId=x.t==1?x.d:0;tv.data=r&&r.t>=0x10?r.d:tv.resourceId;tv.type=r?r.t:0;tv.string=r&&r.s;return true},applyStyle(){},getResources(){return RESOURCES},setTo(){},getDrawable(id){return loadDrawable(id)},rebase(){},getChangingConfigurations(){return 0}};
+ resolveAttribute(id,tv,res){const x=RS.themeMap[id];if(!x)return false;const r=RS.val(x);if(tv&&tv.f)tv=tv.f;if(!tv)return true;tv.resourceId=x.t==1?x.d:0;tv.data=r&&r.t>=0x10?r.d:tv.resourceId;tv.type=r?r.t:0;tv.string=r&&r.s;return true},applyStyle(){},getResources(){return RESOURCES},setTo(){},getDrawable(id){return loadDrawable(id)},rebase(){},getChangingConfigurations(){return 0}};
 def('android.content.res.Resources$Theme',THEME);
 def('android.util.TypedValue',class extends JObject{$init(){this.type=0;this.data=0;this.resourceId=0;this.string=null}getDimension(){return RS.dim({t:5,d:this.data})}getFloat(){return i2f(this.data)}coerceToString(){return this.string??String(this.data)}
  static applyDimension(u,v,m){const k=m&&m.density||1;return u==0?v:u==1?v*k:u==2?v*(m&&m.scaledDensity||k):u==3?v*1.33:u==4?v*160:u==5?v*6.3:v}static complexToDimensionPixelSize(d){return Math.round(RS.dim({t:5,d}))}static complexToDimension(d){return RS.dim({t:5,d})}static complexToFloat(d){return((d&0xffffff00)*[1/256,1/32768,1/8388608,1/2147483648][(d>>4)&3])}});

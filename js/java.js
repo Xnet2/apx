@@ -160,8 +160,8 @@ class JEnum extends JObject{
 def('java.lang.Enum',JEnum);
 def('java.lang.Iterable',{});
 // ---------- אוספים ----------
-class Iter extends JObject{constructor(a,owner){super();this.a=a;this.i=0;this.owner=owner}hasNext(){return this.i<this.a.length}next(){if(this.i>=this.a.length)vm.thr('Ljava/util/NoSuchElementException;','');return this.a[this.i++]}remove(){const x=this.a[--this.i];this.a.splice(this.i,1);if(this.owner)this.owner.$rm(x,this.i)}
- hasPrevious(){return this.i>0}previous(){return this.a[--this.i]}nextIndex(){return this.i}previousIndex(){return this.i-1}set(x){this.a[this.i-1]=x}add(x){this.a.splice(this.i++,0,x)}forEachRemaining(c){while(this.hasNext())vm.call(c,'accept',[this.next()])}}
+class Iter extends JObject{constructor(a,owner){super();this.a=a;this.i=0;this.owner=owner}hasNext(){return this.i<this.a.length}next(){if(this.i>=this.a.length)vm.thr('Ljava/util/NoSuchElementException;','');this.l=this.i;return this.a[this.i++]}remove(){const k=this.l;if(!(k>=0))vm.thr('Ljava/lang/IllegalStateException;','');const x=this.a[k];this.a.splice(k,1);if(k<this.i)this.i--;this.l=-1;if(this.owner)this.owner.$rm(x,k);if(this.w)this.w.a=this.a}
+ hasPrevious(){return this.i>0}previous(){if(this.i<=0)vm.thr('Ljava/util/NoSuchElementException;','');return this.a[this.l=--this.i]}nextIndex(){return this.i}previousIndex(){return this.i-1}set(x){this.a[this.l>=0?this.l:this.i-1]=x;if(this.w)this.w.a=this.a}add(x){this.a.splice(this.i++,0,x);this.l=-1;if(this.w)this.w.a=this.a}forEachRemaining(c){while(this.hasNext())vm.call(c,'accept',[this.next()])}}
 def(['java.util.Iterator','java.util.ListIterator'],Iter);
 class Coll extends JObject{
  iterator(){return new Iter(this.toArray(),this)}size(){return this.toArray().length}isEmpty(){return this.size()==0}
@@ -188,7 +188,9 @@ class AL extends Coll{
  remove(x){if(typeof x=='number'&&this.$idx!==false){this.chk(x,this.a.length);return this.a.splice(x,1)[0]}const i=this.indexOf(x);if(i>=0)this.a.splice(i,1);return i>=0}
  $rm(x,i){}
  iterator(){return new Iter(this.a,null)}listIterator(i){const it=new Iter(this.a,null);it.i=i||0;return it}
- subList(a,b){const l=new AL();l.a=this.a.slice(a,b);return l}sort(c){this.a.sort(cmpFn(c))}
+ subList(a,b){const n=this.size();if(a<0||b>n)vm.thr('Ljava/lang/IndexOutOfBoundsException;',(a<0?'fromIndex = '+a:'toIndex = '+b));if(a>b)vm.thr('Ljava/lang/IllegalArgumentException;','fromIndex('+a+') > toIndex('+b+')');return new SubL(this,a,b-a)}$splice(i,n,x){this.a.splice(i,n,...x);this.mod=(this.mod||0)+1}
+ $keep(f){const n=this.a.length,k=this.a.filter(f);if(k.length==n)return false;this.a.length=0;for(const x of k)this.a.push(x);return true}removeAll(c){const s=toArr(c);return this.$keep(x=>!s.some(y=>jeq(x,y)))}retainAll(c){const s=toArr(c);return this.$keep(x=>s.some(y=>jeq(x,y)))}removeIf(p){return this.$keep(x=>!vm.call(p,'test',[x]))}removeRange(a,b){this.$splice(a,b-a,[])}
+ sort(c){this.a.sort(cmpFn(c))}
  equals(o){const b=toArr(o);return o!=null&&b.length==this.a.length&&this.a.every((x,i)=>jeq(x,b[i]))}
  ensureCapacity(){}trimToSize(){}replaceAll(f){this.a=this.a.map(x=>vm.call(f,'apply',[x]))}
  addFirst(x){this.a.unshift(x)}addLast(x){this.a.push(x)}getFirst(){if(!this.a.length)vm.thr('Ljava/util/NoSuchElementException;','');return this.a[0]}getLast(){if(!this.a.length)vm.thr('Ljava/util/NoSuchElementException;','');return this.a[this.a.length-1]}
@@ -203,6 +205,15 @@ class AL extends Coll{
  empty(){return!this.a.length}search(x){const i=this.a.lastIndexOf(x);return i<0?-1:this.a.length-i}firstElement(){return this.a[0]}lastElement(){return this.a[this.a.length-1]}
  addElement(x){this.a.push(x)}elementAt(i){return this.a[i]}removeAllElements(){this.a.length=0}
 }
+// תת-רשימה: חלון חי אל הרשימה המקורית, כמו בג'אווה (subList(a,b).clear() מוחק מהרשימה עצמה)
+class SubL extends AL{
+ constructor(p,o,n){super();this.p=p;this.o=o;this.n=n}
+ get a(){return this.p?this.p.a.slice(this.o,this.o+this.n):[]}set a(v){if(this.p){this.p.$splice(this.o,this.n,v);this.n=v.length}}
+ $splice(i,n,x){this.p.$splice(this.o+i,n,x);this.n+=x.length-n}
+ size(){return this.n}isEmpty(){return!this.n}get(i){this.$ck(i);return this.p.get(this.o+i)}set(i,x){this.$ck(i);return this.p.set(this.o+i,x)}$ck(i){if(i<0||i>=this.n)vm.thr('Ljava/lang/IndexOutOfBoundsException;','Index: '+i+', Size: '+this.n)}
+ listIterator(i){const it=new Iter(this.a,null);it.w=this;it.i=i||0;return it}iterator(){return this.listIterator(0)}
+}
+for(const m of['add','remove','clear','removeAll','retainAll','removeIf','addAll','sort','replaceAll','addFirst','addLast','removeFirst','removeLast'])SubL.prototype[m]=function(...x){const t=new AL();t.a=this.a;if(this.$idx!==undefined)t.$idx=this.$idx;const r=t[m](...x);this.a=t.a;return r};
 def(['java.util.ArrayList','java.util.List','java.util.Collection','java.util.AbstractList','java.util.LinkedList','java.util.Vector','java.util.concurrent.CopyOnWriteArrayList','java.util.ArrayDeque','java.util.Deque','java.util.Queue','java.util.AbstractCollection','java.util.concurrent.ConcurrentLinkedQueue','java.util.concurrent.LinkedBlockingQueue','java.util.concurrent.BlockingQueue','java.util.AbstractSequentialList','java.util.concurrent.LinkedBlockingDeque'],AL);
 class JStack extends AL{push(x){this.a.push(x);return x}pop(){if(!this.a.length)vm.thr('Ljava/util/EmptyStackException;','');return this.a.pop()}peek(){if(!this.a.length)vm.thr('Ljava/util/EmptyStackException;','');return this.a[this.a.length-1]}}
 def('java.util.Stack',JStack);def('java.util.EmptyStackException',class extends LIB['Ljava/lang/RuntimeException;']{});
@@ -420,7 +431,7 @@ def('java.util.Locale',Loc);const LOC_HE=new Loc();LOC_HE.$init('iw','IL');const
 Object.assign(Loc,{US:LOC_US,ENGLISH:LOC_US,UK:LOC_US,ROOT:LOC_US,GERMANY:LOC_US,FRANCE:LOC_US,getDefault:()=>LOC_HE});
 // ---------- regex ----------
 class Pat extends JObject{
- static compile(p,f){const x=new Pat();x.p=p;x.f=f||0;x.re=new RegExp(jre(p).source,'gu'+(f&2?'i':'')+(f&8?'m':'')+(f&32?'s':''));return x}
+ static compile(p,f){const x=new Pat();x.p=p;x.f=f||0;const j=jre(p),fl=(f&2?'i':'')+(f&8?'m':'')+(f&32?'s':'');x.re=new RegExp(j.source,j.flags.replace(/[ims]/g,'')+fl);return x}
  static matches(p,s){return Str.matches(String(s),p)}static quote(s){return'\\Q'+s+'\\E'}
  matcher(s){const m=new Mat();m.p=this;m.s=txt(s);m.re=new RegExp(this.re.source,this.re.flags);return m}pattern(){return this.p}split(s){return Str.split(txt(s),this.p)}toString(){return this.p}flags(){return this.f}
 }
@@ -521,7 +532,7 @@ class BigNum extends JObject{
  setScale(s){return this.mk(this.n().toFixed(s))}intValue(){return this.n()|0}longValue(){return Math.trunc(this.n())}doubleValue(){return this.n()}floatValue(){return this.n()}toString(){return this.v}toPlainString(){return this.v}stripTrailingZeros(){return this.mk(String(this.n()))}scale(){return(this.v.split('.')[1]||'').length}max(o){return this.n()>=o.n()?this:o}min(o){return this.n()<=o.n()?this:o}
 }
 def(['java.math.BigDecimal','java.math.BigInteger'],BigNum);Object.assign(BigNum,{ZERO:BigNum.valueOf(0),ONE:BigNum.valueOf(1),TEN:BigNum.valueOf(10)});
-def('java.math.RoundingMode',{HALF_UP:{},HALF_EVEN:{},DOWN:{},UP:{},FLOOR:{},CEILING:{},HALF_DOWN:{}});
+
 def('java.lang.ref.WeakReference',class extends JObject{$init(o){this.o=o}get(){return this.o??null}clear(){this.o=null}});
 LIB['Ljava/lang/ref/SoftReference;']=LIB['Ljava/lang/ref/WeakReference;'];
 def(['java.util.StringTokenizer'],class extends JObject{$init(s,d=' \t\n\r\f'){this.t=String(s).split(new RegExp('['+d.replace(/[\]\\^-]/g,'\\$&')+']+')).filter(x=>x)}hasMoreTokens(){return this.t.length>0}nextToken(){return this.t.shift()}countTokens(){return this.t.length}hasMoreElements(){return this.t.length>0}nextElement(){return this.t.shift()}});

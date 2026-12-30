@@ -69,3 +69,9 @@ DEX_HOOKS.set('Landroid/text/format/DateFormat;->getBestDateTimePattern',a=>a[1]
 // גדלים כמו באנדרואיד: 1000 לכל דרגה
 {const FM=LIB[A('text.format.Formatter')],f=(n,s)=>{n=Number(n);const g=n<0?'-':'';let v=Math.abs(n),i=0;while(v>900&&i<5){v/=1000;i++}const d=!i?0:v<1?2:v<10?(s?1:2):v<100?(s?0:2):0;return g+v.toFixed(d)+' '+['B','kB','MB','GB','TB','PB'][i]};FM.formatFileSize=(c,n)=>f(n,false);FM.formatShortFileSize=(c,n)=>f(n,true)}
 }
+
+// פרטי המסך, כמו ששירות התצוגה של אנדרואיד מחזיר אותם
+FILL.BIND['android.hardware.display.IDisplayManager.getDisplayInfo']=()=>{const D='Landroid/view/DisplayInfo;';if(!vm.C[D])return null;const o=FILL.make(D),f=o.f,w=host.W||360,h=host.H||740,k=LIB['Landroid/util/DisplayMetrics;'],d=RESOURCES.getDisplayMetrics(),dpi=(d.f||d).densityDpi||160;
+ const m=vm.mk('Landroid/view/Display$Mode;'),q=vm.cls('Landroid/view/Display$Mode;').m['<init>(IIIF)V'];if(q)vm.callM(q,[m,1,w,h,60]);
+ Object.assign(f,{displayId:0,type:1,state:2,committedState:2,name:'Built-in Screen',uniqueId:'local:0',appWidth:w,appHeight:h,logicalWidth:w,logicalHeight:h,smallestNominalAppWidth:Math.min(w,h),smallestNominalAppHeight:Math.min(w,h),largestNominalAppWidth:Math.max(w,h),largestNominalAppHeight:Math.max(w,h),renderFrameRate:60,modeId:1,defaultModeId:1,logicalDensityDpi:dpi,physicalXDpi:dpi,physicalYDpi:dpi,presentationDeadlineNanos:16666666n});if(q)f.supportedModes=Object.assign([m],{$t:'Landroid/view/Display$Mode;'});return o};
+FILL.BIND['android.hardware.display.IDisplayManager.getDisplayIds']=()=>Object.assign([0],{$t:'I'});

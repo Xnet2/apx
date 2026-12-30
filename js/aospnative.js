@@ -170,7 +170,8 @@ N[G+'RenderNode.nGetWidth']=a=>{const r=rn(a[0]);return r.r-r.l};N[G+'RenderNode
 N[G+'RenderNode.nGetAlpha']=a=>rn(a[0]).alpha;N[G+'RenderNode.nSetAlpha']=a=>{rn(a[0]).alpha=a[1];return true};
 // ---- Canvas: כל ידית מצביעה על משטח ציור של הדפדפן ----
 const CV=new Map();let ch=9000n;
-N[G+'Canvas.nInitRaster']=()=>{const h=(ch+=8n);CV.set(h,{ctx:null,n:1});return h};
+N[G+'Canvas.nInitRaster']=a=>{const h=(ch+=8n);const el=a[0]&&AOSP.bmpCanvas(a[0]);CV.set(h,{ctx:el?el.getContext('2d'):null,el,n:1});return h};
+N[G+'Canvas.nSetBitmap']=a=>{const s=CV.get(a[0]),el=a[1]&&AOSP.bmpCanvas(a[1]);if(s){s.el=el;s.ctx=el?el.getContext('2d'):null}};
 N[G+'Canvas.nGetNativeFinalizer']=()=>1n;
 const cv=h=>CV.get(h)||{ctx:mc,n:1};
 // קנבס אמיתי של אנדרואיד שמצייר לתוך אלמנט canvas של הדפדפן

@@ -170,13 +170,20 @@ function zeroKinds(m){
 class JThread{constructor(name){this.frames=[];this.name=name||'main';this.base=0;this.sleep=0;this.dead=false}}
 const ARITH='Ljava/lang/ArithmeticException;',NPE='Ljava/lang/NullPointerException;',AIOOBE='Ljava/lang/ArrayIndexOutOfBoundsException;';
 const VALUE_CTOR=new Set(['Ljava/lang/String;','Ljava/lang/Integer;','Ljava/lang/Long;','Ljava/lang/Double;','Ljava/lang/Float;','Ljava/lang/Short;','Ljava/lang/Byte;','Ljava/lang/Character;','Ljava/lang/Boolean;']);
+const ownUiOf=P=>{if(P.$ownUi===undefined){P.$ownUi=false;for(const dx of P.dex)for(const c of dx.classes())if(c.name=='Landroidx/activity/ComponentActivity;')P.$ownUi=c.sup!='Landroidx/core/app/ComponentActivity;'&&c.sup!='Landroid/app/Activity;'}return P.$ownUi};
 class VM{
  constructor(P,host){
   this.P=P;this.host=host;this.C={};this.S={};this.ids=0;this.miss=new Map();this.steps=0;this.cur=null;this.threads=new Set();
   this.SH={};
-  for(const dx of P.dex)for(const c of dx.classes()){if(this.C[c.name]||this.SH[c.name])continue;if(LIB[c.name]&&!DEX_WINS.test(jname(c.name))&&!renamed(c))this.SH[c.name]=c;else this.C[c.name]=c}
+  // אפליקציה שכיווצה את ספריות העיצוב (R8): השמות הפנימיים שלהן שונו, ולכן רק העותק שבתוך האפליקציה מתאים לה
+  this.ownUi=ownUiOf(P);
+  const UI=/^L(androidx|com\/google\/android\/material)\//;
+  for(const dx of P.dex)for(const c of dx.classes()){if(this.C[c.name]||this.SH[c.name])continue;if(LIB[c.name]&&!DEX_WINS.test(jname(c.name))&&!renamed(c)&&!(this.ownUi&&UI.test(c.name)))this.SH[c.name]=c;else this.C[c.name]=c}
   this.boundary=new Set();
  }
+ // מפתח האחסון של שדה באובייקט. כשמחלקה ומחלקת אב שלה מגדירות שדה באותו שם אלה שני שדות נפרדים, ולכן השני מקבל מפתח משלו
+ fkey(cls,n,t){let c=this.cls(cls);while(c){const l=c.ifl;let f=null;for(const x of l)if(x.name==n&&(!f||x.type==t))f=x;if(f){if(f.k)return f.k;let i=0;for(const x of l){if(x===f)break;if(x.name==n)i++}let up=false;for(let p=this.cls(c.sup);p&&!up;p=this.cls(p.sup))up=p.ifl.some(x=>x.name==n);return f.k=up||i?n+'@'+c.name+(i||''):n}c=this.cls(c.sup)}return n}
+ fref(d,i){const m=d.$fr||(d.$fr=[]);let f=m[i];if(!f||!f.dx&&this.C[f.cls]){f=d.field(i);f.dx=!!this.C[f.cls];f.k=f.dx?this.fkey(f.cls,f.name,f.type):f.name;m[i]=f}return f}
  cls(n){const c=this.C[n];if(c&&!c.ready){c.ready=1;c.lazy()}return c}
  clinit(n){
   const c=this.cls(n);if(!c||c.inited)return;c.inited=1;if(c.sup)this.clinit(c.sup);
@@ -215,7 +222,8 @@ class VM{
  // מחלקה→שמות כל העל-מחלקות והממשקים
  isa(d,t){
   if(d==t||t=='Ljava/lang/Object;')return true;
-  if(d[0]=='['||t[0]=='[')return d[0]=='['&&t[0]=='['&&(t=='[Ljava/lang/Object;'||d==t);
+  // מערכים: מערך של int או byte הוא רק מעצמו; מערך של אובייקטים הוא גם מערך של כל סוג-אב שלהם
+  if(d[0]=='['){if(t[0]!='[')return t=='Ljava/lang/Cloneable;'||t=='Ljava/io/Serializable;';const a=d.slice(1),b=t.slice(1);return a.length>1&&b.length>1&&this.isa(a,b)}if(t[0]=='[')return false;
   const c=this.cls(d);
   if(c){if(c.sup&&this.isa(c.sup,t))return true;for(const i of c.ifs)if(this.isa(i,t))return true;return false}
   const L=LIB[d],T=LIB[t];
@@ -380,8 +388,8 @@ class VM{
   if(n=='toString')return o.$c?jname(o.$c.name)+'@'+(o.id||0).toString(16):Array.isArray(o)?'['+(o.$t||'')+'@'+(o.id||(o.id=++this.ids)).toString(16):String(o);
   if(n=='getClass')return JClass.of(this.typeOf(o));
   if(n=='<init>')return;
-  if(n=='wait'){this.sleep(30);return}
-  if(n=='notify'||n=='notifyAll')return;
+  if(n=='wait'){const n=a&&a.length?Number(a[0]):0;if(this.cur&&!this.cur.sync)this.sleep(n>0?Math.min(n,30):30);else{const g=this.sig||0;this.pump(()=>(this.sig||0)!=g,n>0?Math.min(n,3000):3000)}return}
+  if(n=='notify'||n=='notifyAll'){this.sig=(this.sig||0)+1;return}
   if(n=='finalize')return;
   if(n=='clone'){
    // עותק של אובייקט מערכת (ArrayList, HashMap...): גם האוסף הפנימי מועתק, כדי ששינוי באחד לא ישפיע על השני
@@ -479,10 +487,10 @@ class VM{
       default:
        if(op>=0x44&&op<=0x51){const a=r[I[pc+1]&255],i=r[I[pc+1]>>8]??0;if(a==null)this.thr(NPE,'Attempt to read from null array');if(i<0||i>=a.length)this.thr(AIOOBE,'length='+a.length+'; index='+i);
         if(op<0x4b){const v=a[i];r[AA]=v===undefined?(op==0x46?null:0):v}else a[i]=op==0x4d&&r[AA]===0&&f.c.zn&&f.c.zn.get(pc)&&f.c.zn.get(pc).has(AA)?null:r[AA];pc+=2;break}
-       if(op>=0x52&&op<=0x5f){const fd=d.field(I[pc+1]),o=r[B];if(o==null)this.thr(NPE,'Attempt to read from field \''+fd.name+'\' on a null object reference');
-        if(op<0x59){let v;if(o.$c){if(o.f[fd.name]!==undefined||!o.$b||this.C[fd.cls])v=o.f[fd.name];else v=o.$b[fd.name]}else v=o[fd.name];
+       if(op>=0x52&&op<=0x5f){const fd=this.fref(d,I[pc+1]),o=r[B];if(o==null)this.thr(NPE,'Attempt to read from field \''+fd.name+'\' on a null object reference');
+        if(op<0x59){let v;if(o.$c){v=o.f[fd.k];if(v===undefined&&o.$b&&!this.C[fd.cls])v=o.$b[fd.name]}else v=o[fd.name];
          if(v===undefined)v=DEF(fd.type);else if(typeof v=='boolean')v=+v;else if(v&&v.$app)v=v.$app;r[A]=v}
-        else{let v=r[A];if(op==0x5b&&v===0&&f.c.zn&&f.c.zn.get(pc)&&f.c.zn.get(pc).has(A))v=null;if(o.$c){if(this.C[fd.cls]||!o.$b||!(fd.name in o.$b))o.f[fd.name]=v;else o.$b[fd.name]=fd.type=='Z'?!!v:v}else o[fd.name]=fd.type=='Z'?!!v:(v&&v.$b?v.$b:v);if(!o.$c&&o.$changed)o.$changed(fd.name)}
+        else{let v=r[A];if(op==0x5b&&v===0&&f.c.zn&&f.c.zn.get(pc)&&f.c.zn.get(pc).has(A))v=null;if(o.$c){if(this.C[fd.cls]||!o.$b||!(fd.name in o.$b))o.f[fd.k]=v;else o.$b[fd.name]=fd.type=='Z'?!!v:v}else o[fd.name]=fd.type=='Z'?!!v:(v&&v.$b?v.$b:v);if(!o.$c&&o.$changed)o.$changed(fd.name)}
         pc+=2;break}
        if(op>=0x60&&op<=0x6d){const fd=d.field(I[pc+1]),s=this.sref(fd.cls,fd.name);
         if(op<0x67){let v;if(s){v=s[fd.name];if(v&&v.$app)v=v.$app;if(typeof v=='boolean')v=+v}else{this.report(jname(fd.cls)+'.'+fd.name);v=DEF(fd.type)}r[AA]=v===undefined?DEF(fd.type):v}
@@ -519,7 +527,7 @@ class VM{
      if(e instanceof RangeError&&/call stack/i.test(e.message)){const L=LIB['Ljava/lang/StackOverflowError;'];const x=new L();x.$init('stack size');je=new JT(x)}
      else{if(e&&e.fatal)throw e;const L=LIB['Ljava/lang/RuntimeException;'],x=new L();x.$init((e&&e.message)||String(e));x.$js=e;x.$cn='Ljava/lang/RuntimeException;';je=new JT(x)}
     }
-    if(!je.trace)je.trace=th.frames.slice().reverse().map(x=>jname(x.m.cls.name)+'.'+x.m.name);
+    if(!je.trace){const ob=je.o&&(je.o.$b||je.o);je.trace=ob&&ob.$tr||th.frames.slice().reverse().map(x=>jname(x.m.cls.name)+'.'+x.m.name);if(ob&&!ob.$tr)try{ob.$tr=je.trace}catch(x){}}
     for(;;){
      const h=this.catchAt(f.c,pc,je.o);
      if(h>=0){pc=h;f.exc=je.o;break}

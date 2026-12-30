@@ -201,6 +201,7 @@ const host={
    // מצב ניסיוני: רכיבי המסך המקוריים של אנדרואיד
    // אפליקציות שבנויות כדף אינטרנט (קפסיטור, קורדובה) רצות תמיד במצב הרגיל
    if(window.AOSP)AOSP.web=Object.keys(P.owner).some(n=>/^assets\/(capacitor\.config\.json|(public|www)\/index\.html)$/.test(n));
+   if(window.AOSP)AOSP.auto=!AOSP.web&&ownUiOf(P);
    if(window.AOSP&&AOSP.ON())await AOSP.fetchFramework('aosp/framework.zip?v=20261229',s=>{const p=box.querySelector('p');if(p)p.textContent=s});
    // חלקים שחסרים במריץ מגיעים מהקוד המקורי של אנדרואיד
    if(window.FILL&&FILL.needs(P))try{await FILL.load(s=>{const p=box.querySelector('p');if(p)p.textContent=s})}catch(e){this.log('W','','רכיבי אנדרואיד המקוריים לא נטענו: '+(e.message||e))}
@@ -216,7 +217,7 @@ const host={
  start(activity){
   const P=this.P;this.stopApp();
   vm=new VM(P,this);window.vm=vm;VFS.init(P.pkgName);
-  if(window.AOSP&&AOSP.ON()&&AOSP.fz){try{AOSP.install();this.log('I','','מצב ניסיוני: רכיבי אנדרואיד המקוריים נטענו ('+AOSP.names.length+' מחלקות)')}catch(e){console.error(e);this.log('E','','טעינת רכיבי אנדרואיד המקוריים נכשלה: '+(e.message||e))}}
+  if(window.AOSP&&AOSP.ON()&&AOSP.fz){try{AOSP.install();this.log('I','',(AOSP.auto?'':'מצב ניסיוני: ')+'רכיבי אנדרואיד המקוריים נטענו ('+AOSP.names.length+' מחלקות)')}catch(e){console.error(e);this.log('E','','טעינת רכיבי אנדרואיד המקוריים נכשלה: '+(e.message||e))}}
   if(window.FILL&&FILL.buf)try{FILL.install()}catch(e){console.error(e);this.log('E','','השלמה מהקוד המקורי נכשלה: '+(e.message||e))}
   for(const k of Object.keys(drawCache))delete drawCache[k];for(const k of Object.keys(services))delete services[k];for(const k of Object.keys(PREFS))delete PREFS[k];_app=null;_mh=null;
   AM.stack=[];AM.services.clear();AM.receivers=[];AM.bound.clear();AM.lcb=null;
